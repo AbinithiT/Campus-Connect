@@ -1,0 +1,328 @@
+"""Seed detailed Kongu Engineering College blocks, classrooms, labs, and campus landmarks."""
+
+from django.db import migrations
+
+
+def seed_detailed_places(apps, schema_editor):
+    CampusPlace = apps.get_model("routes", "CampusPlace")
+    places = [
+        {
+            "place_code": "MAIN-GATE",
+            "name": "KEC Main Entrance Gate",
+            "place_type": "GATE",
+            "block_name": "Campus Entrance",
+            "floor": "Ground Level",
+            "room_number": "",
+            "landmark": "Perundurai Road Main Arch & Security Post",
+            "directions_steps": [
+                "You are at the KEC Main Entrance Gate facing Administrative Avenue.",
+                "Two-wheeler and visitor parking lies immediately to your left.",
+            ],
+            "map_x": 10.0,
+            "map_y": 82.0,
+        },
+        {
+            "place_code": "PARKING",
+            "name": "Student Parking Zone",
+            "place_type": "FACILITY",
+            "block_name": "Campus Entrance",
+            "floor": "Ground Level",
+            "room_number": "",
+            "landmark": "Left of Main Entrance Gate",
+            "directions_steps": ["Enter through Main Gate and turn left into the shaded parking bays."],
+            "map_x": 11.0,
+            "map_y": 60.0,
+        },
+        {
+            "place_code": "ADMIN-BLK",
+            "name": "Main Administrative Block",
+            "place_type": "BLOCK",
+            "block_name": "Main Block",
+            "floor": "Ground & 1st Floor",
+            "room_number": "Principal / Admin Office",
+            "landmark": "Central Lawn & Clock Plaza",
+            "directions_steps": [
+                "Walk straight 120m from Main Gate along Administrative Avenue past the Central Lawn.",
+                "Main Administrative Block is directly ahead at the Clock Plaza.",
+            ],
+            "map_x": 28.0,
+            "map_y": 64.0,
+        },
+        {
+            "place_code": "LIB-CENTRAL",
+            "name": "Central Library (Dr. M.S. Swaminathan)",
+            "place_type": "FACILITY",
+            "block_name": "Central Library",
+            "floor": "Ground & 1st Floor",
+            "room_number": "Reading Hall",
+            "landmark": "North of Main Block",
+            "directions_steps": [
+                "From Main Block Clock Plaza, take the shaded walkway north (left) for 80m.",
+                "Central Library entrance is on the right facing the garden.",
+            ],
+            "map_x": 24.0,
+            "map_y": 35.0,
+        },
+        {
+            "place_code": "ITP-101",
+            "name": "IT Park — Classroom 101",
+            "place_type": "CLASSROOM",
+            "block_name": "IT Park",
+            "floor": "First Floor",
+            "room_number": "101",
+            "landmark": "Behind Central Library",
+            "directions_steps": [
+                "Walk past Central Library to the IT Park Glass Atrium (70m).",
+                "Enter IT Park main lobby and take the central staircase or lift to First Floor.",
+                "Turn right along the East Corridor; Classroom 101 is the second door on the left.",
+            ],
+            "map_x": 45.0,
+            "map_y": 24.0,
+        },
+        {
+            "place_code": "ITP-204",
+            "name": "IT Park — Classroom 204",
+            "place_type": "CLASSROOM",
+            "block_name": "IT Park",
+            "floor": "Second Floor",
+            "room_number": "204",
+            "landmark": "IT Park North Wing",
+            "directions_steps": [
+                "Enter IT Park main lobby.",
+                "Take the North Wing staircase or elevator to the Second Floor.",
+                "Walk 25m down the corridor; Classroom 204 is opposite the CSE Faculty Room.",
+            ],
+            "map_x": 52.0,
+            "map_y": 14.0,
+        },
+        {
+            "place_code": "CSE-301",
+            "name": "IT Park — CSE Classroom 301",
+            "place_type": "CLASSROOM",
+            "block_name": "IT Park",
+            "floor": "Third Floor",
+            "room_number": "301",
+            "landmark": "IT Park Top Floor West Wing",
+            "directions_steps": [
+                "Enter IT Park main lobby and take the central elevator to Third Floor.",
+                "Turn left into the West Wing; CSE Classroom 301 is the first room on the right.",
+            ],
+            "map_x": 36.0,
+            "map_y": 16.0,
+        },
+        {
+            "place_code": "ECE-102",
+            "name": "ECE Block — Classroom 102",
+            "place_type": "CLASSROOM",
+            "block_name": "ECE Block",
+            "floor": "First Floor",
+            "room_number": "102",
+            "landmark": "East of Central Library",
+            "directions_steps": [
+                "Walk north-east from Main Block toward ECE Block (140m).",
+                "Climb the central stairs to First Floor; Classroom 102 is on the left corridor.",
+            ],
+            "map_x": 63.0,
+            "map_y": 18.0,
+        },
+        {
+            "place_code": "ECE-VLSI",
+            "name": "ECE Block — VLSI & Embedded Lab",
+            "place_type": "LAB",
+            "block_name": "ECE Block",
+            "floor": "Second Floor",
+            "room_number": "208",
+            "landmark": "ECE Block South Wing",
+            "directions_steps": [
+                "Enter ECE Block and climb to the Second Floor.",
+                "Walk down the South Wing; VLSI & Embedded Lab (Room 208) is at the end of the hall.",
+            ],
+            "map_x": 70.0,
+            "map_y": 24.0,
+        },
+        {
+            "place_code": "MCA-101",
+            "name": "MCA Block — Classroom 101",
+            "place_type": "CLASSROOM",
+            "block_name": "MCA Block",
+            "floor": "First Floor",
+            "room_number": "101",
+            "landmark": "East Academic Zone",
+            "directions_steps": [
+                "Walk east from Main Canteen toward MCA Block (90m).",
+                "Enter the MCA Block foyer and take the stairs to First Floor.",
+                "Turn right; Classroom 101 is beside the Department Notice Board.",
+            ],
+            "map_x": 80.0,
+            "map_y": 36.0,
+        },
+        {
+            "place_code": "MCA-LAB1",
+            "name": "MCA Block — Computer Lab 1",
+            "place_type": "LAB",
+            "block_name": "MCA Block",
+            "floor": "First Floor",
+            "room_number": "MCA-L1",
+            "landmark": "Above MCA Mini-Canteen",
+            "directions_steps": [
+                "Enter MCA Block glass entrance.",
+                "Climb to the First Floor; Computer Lab 1 is directly ahead beside the Seminar Hall.",
+            ],
+            "map_x": 86.0,
+            "map_y": 46.0,
+        },
+        {
+            "place_code": "MCA-202",
+            "name": "MCA Block — Classroom 202",
+            "place_type": "CLASSROOM",
+            "block_name": "MCA Block",
+            "floor": "Second Floor",
+            "room_number": "202",
+            "landmark": "Above MCA Seminar Hall",
+            "directions_steps": [
+                "Enter MCA Block main foyer.",
+                "Take the main stairs to the Second Floor.",
+                "Turn left; Classroom 202 is the second classroom on the right.",
+            ],
+            "map_x": 84.0,
+            "map_y": 26.0,
+        },
+        {
+            "place_code": "MAIN-CANTEEN",
+            "name": "Main Canteen",
+            "place_type": "CANTEEN",
+            "block_name": "Central Dining Plaza",
+            "floor": "Ground Floor",
+            "room_number": "Counters 1-4",
+            "landmark": "Between IT Park and Maharaja Auditorium",
+            "directions_steps": [
+                "Walk straight east from Main Block along Food Court Avenue (130m).",
+                "Enter Main Canteen; present your Collection PIN at Counters 1–4.",
+            ],
+            "map_x": 50.0,
+            "map_y": 50.0,
+        },
+        {
+            "place_code": "MCA-CANTEEN",
+            "name": "MCA Mini-Canteen",
+            "place_type": "CANTEEN",
+            "block_name": "MCA Block",
+            "floor": "Ground Floor",
+            "room_number": "Mini-Counter",
+            "landmark": "MCA Block Ground Courtyard",
+            "directions_steps": [
+                "Walk to MCA Block East Courtyard.",
+                "The MCA Mini-Canteen pickup counter is on the ground floor veranda (12:30 PM dispatch).",
+            ],
+            "map_x": 74.0,
+            "map_y": 52.0,
+        },
+        {
+            "place_code": "SNH-105",
+            "name": "SNH Block — Classroom 105",
+            "place_type": "CLASSROOM",
+            "block_name": "SNH Block",
+            "floor": "First Floor",
+            "room_number": "105",
+            "landmark": "Science & Humanities Courtyard",
+            "directions_steps": [
+                "Head south-east from Main Canteen toward SNH Block (140m).",
+                "Enter SNH Block central porch and climb to First Floor.",
+                "Proceed down the right wing; Classroom 105 faces the courtyard.",
+            ],
+            "map_x": 84.0,
+            "map_y": 70.0,
+        },
+        {
+            "place_code": "SNH-204",
+            "name": "SNH Block — Classroom 204",
+            "place_type": "CLASSROOM",
+            "block_name": "SNH Block",
+            "floor": "Second Floor",
+            "room_number": "204",
+            "landmark": "SNH Block East Wing",
+            "directions_steps": [
+                "Enter SNH Block central entrance and climb to the Second Floor.",
+                "Turn left along the East Wing corridor; Classroom 204 is the third room on the left.",
+            ],
+            "map_x": 88.0,
+            "map_y": 84.0,
+        },
+        {
+            "place_code": "SNH-CANTEEN",
+            "name": "SNH Mini-Canteen",
+            "place_type": "CANTEEN",
+            "block_name": "SNH Block",
+            "floor": "Ground Floor",
+            "room_number": "Mini-Counter",
+            "landmark": "SNH Block West Porch",
+            "directions_steps": [
+                "Proceed to SNH Block West Porch.",
+                "The SNH Mini-Canteen pickup counter is next to the ground floor notice board.",
+            ],
+            "map_x": 72.0,
+            "map_y": 76.0,
+        },
+        {
+            "place_code": "MECH-BLK",
+            "name": "Mechanical Engineering Block",
+            "place_type": "BLOCK",
+            "block_name": "Mechanical Block",
+            "floor": "Ground & 1st Floor",
+            "room_number": "Workshop & CAD Lab",
+            "landmark": "South of Main Block",
+            "directions_steps": [
+                "From Main Gate, walk 140m and turn right at the Clock Plaza.",
+                "Mechanical Engineering Block and Workshops are on the right.",
+            ],
+            "map_x": 32.0,
+            "map_y": 84.0,
+        },
+        {
+            "place_code": "MBA-BLK",
+            "name": "MBA & Management Block",
+            "place_type": "BLOCK",
+            "block_name": "MBA Block",
+            "floor": "Ground & 1st Floor",
+            "room_number": "Seminar Hall 104",
+            "landmark": "Between Main Block and Auditorium",
+            "directions_steps": [
+                "Walk south-east from Main Block for 95m toward Convention Avenue.",
+                "MBA Block entrance faces the manicured garden.",
+            ],
+            "map_x": 45.0,
+            "map_y": 70.0,
+        },
+        {
+            "place_code": "AUDITORIUM",
+            "name": "Maharaja Auditorium",
+            "place_type": "FACILITY",
+            "block_name": "Convention Zone",
+            "floor": "Ground Floor",
+            "room_number": "Main Hall",
+            "landmark": "South of Main Canteen",
+            "directions_steps": [
+                "Follow Convention Avenue south of Main Canteen for 90m to Maharaja Auditorium portico.",
+            ],
+            "map_x": 54.0,
+            "map_y": 84.0,
+        },
+    ]
+
+    for item in places:
+        CampusPlace.objects.update_or_create(place_code=item["place_code"], defaults=item)
+
+
+def noop(apps, schema_editor):
+    pass
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ("routes", "0003_seed_campus_places"),
+    ]
+
+    operations = [
+        migrations.RunPython(seed_detailed_places, reverse_code=noop),
+    ]
