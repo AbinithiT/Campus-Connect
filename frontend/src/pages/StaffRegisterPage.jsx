@@ -6,12 +6,8 @@ export default function StaffRegisterPage() {
   const [form, setForm] = useState({
     full_name: "",
     email: "",
-    staff_id: "",
     department: "",
-    designation: "",
     contact_number: "",
-    requested_role_code: "",
-    request_reason: "",
     password: "",
     confirm_password: "",
   });
@@ -26,8 +22,8 @@ export default function StaffRegisterPage() {
     e.preventDefault();
     setError("");
     const email = form.email.trim().toLowerCase();
-    if (!form.full_name.trim() || !form.staff_id.trim() || !form.department.trim() || !form.designation.trim()) {
-      setError("Full name, Staff ID, Department, and Designation are required.");
+    if (!form.full_name.trim() || !form.department.trim() || !form.contact_number.trim()) {
+      setError("Full name, Department, and Contact Number are required.");
       return;
     }
     if (!isOfficialCollegeEmail(email)) {
@@ -60,43 +56,35 @@ export default function StaffRegisterPage() {
         <div className="brand-header">
           <span className="brand-badge">Kongu Engineering College</span>
           <h1>CampusConnect Staff Registration</h1>
-          <p>Submit institutional details for Main Administrator verification</p>
+          <p>Submit institutional details for Main Administrator approval before signing in</p>
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
 
         {submittedUser ? (
           <div className="alert alert-success">
-            <strong>Registration Submitted ({submittedUser.user?.staff_id})</strong>
-            <p style={{ margin: "8px 0 12px" }}>{submittedUser.detail}</p>
-            <Link to="/login" className="btn btn-primary btn-sm">
-              Return to CampusConnect Login
+            <strong>Registration Submitted ({submittedUser.user?.email})</strong>
+            <p style={{ margin: "8px 0 8px" }}>{submittedUser.detail}</p>
+            <p style={{ margin: "0 0 12px", fontSize: 13 }}>
+              Status: <strong>PENDING ADMIN APPROVAL</strong>. Once approved at{" "}
+              <code>/admin-portal/staff</code>, sign in at the Staff Login page.
+            </p>
+            <Link to="/staff-login" className="btn btn-primary btn-sm">
+              Go to Staff Login
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate>
-            <div className="grid-2" style={{ gap: 12 }}>
-              <div className="form-group">
-                <label htmlFor="sr-name">Full Name</label>
-                <input
-                  id="sr-name"
-                  className="form-control"
-                  value={form.full_name}
-                  onChange={(e) => updateField("full_name", e.target.value)}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="sr-id">Staff ID</label>
-                <input
-                  id="sr-id"
-                  className="form-control"
-                  placeholder="e.g. KEC-STF-104"
-                  value={form.staff_id}
-                  onChange={(e) => updateField("staff_id", e.target.value)}
-                  required
-                />
-              </div>
+            <div className="form-group">
+              <label htmlFor="sr-name">Full Name</label>
+              <input
+                id="sr-name"
+                className="form-control"
+                placeholder="Enter your full name"
+                value={form.full_name}
+                onChange={(e) => updateField("full_name", e.target.value)}
+                required
+              />
             </div>
 
             <div className="form-group">
@@ -125,20 +113,6 @@ export default function StaffRegisterPage() {
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="sr-desig">Designation</label>
-                <input
-                  id="sr-desig"
-                  className="form-control"
-                  placeholder="e.g. Assistant Professor"
-                  value={form.designation}
-                  onChange={(e) => updateField("designation", e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid-2" style={{ gap: 12 }}>
-              <div className="form-group">
                 <label htmlFor="sr-contact">Contact Number</label>
                 <input
                   id="sr-contact"
@@ -149,31 +123,6 @@ export default function StaffRegisterPage() {
                   required
                 />
               </div>
-              <div className="form-group">
-                <label htmlFor="sr-role">Requested Operational Role (Optional)</label>
-                <select
-                  id="sr-role"
-                  className="form-control"
-                  value={form.requested_role_code}
-                  onChange={(e) => updateField("requested_role_code", e.target.value)}
-                >
-                  <option value="">General Staff Access Only</option>
-                  <option value="LOST_FOUND_OFFICER">Lost &amp; Found Officer</option>
-                  <option value="CANTEEN_OPERATOR">Canteen Operator</option>
-                  <option value="MINI_CANTEEN_OPERATOR">Mini-Canteen Operator</option>
-                  <option value="ROUTE_MANAGER">Route Manager</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="sr-reason">Operational Justification (Optional)</label>
-              <input
-                id="sr-reason"
-                className="form-control"
-                value={form.request_reason}
-                onChange={(e) => updateField("request_reason", e.target.value)}
-              />
             </div>
 
             <div className="grid-2" style={{ gap: 12 }}>
@@ -226,7 +175,10 @@ export default function StaffRegisterPage() {
             justifyContent: "space-between",
           }}
         >
-          <Link to="/login">← Common Campus Login</Link>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link to="/staff-login">← Staff Login</Link>
+            <Link to="/login">Student Login</Link>
+          </div>
           <Link to="/activate">Have an Activation Token?</Link>
         </div>
       </div>

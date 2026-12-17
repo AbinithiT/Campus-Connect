@@ -203,9 +203,11 @@ export default function AdminStaffManagementPage() {
               {pendingRequests.map((req) => (
                 <tr key={req.id}>
                   <td>
-                    <strong>{req.user_full_name}</strong> ({req.user_staff_id})
+                    <strong>{req.user_full_name}</strong>
+                    {req.user_staff_id ? ` (${req.user_staff_id})` : ""}
                     <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      {req.user_email} • {req.user_department} ({req.user_designation})
+                      {req.user_email} • {req.user_department}
+                      {req.user_designation ? ` (${req.user_designation})` : ""}
                     </div>
                   </td>
                   <td>{req.request_type.replaceAll("_", " ")}</td>

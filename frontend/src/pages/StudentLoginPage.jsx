@@ -4,7 +4,7 @@ import { isOfficialCollegeEmail } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
 export default function StudentLoginPage() {
-  const { user, loginCampus } = useAuth();
+  const { user, loginStudentPortal } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -13,7 +13,7 @@ export default function StudentLoginPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) {
+  if (user && user.account_category === "STUDENT") {
     return <Navigate to={user.portal_redirect || "/workspace"} replace />;
   }
 
@@ -31,13 +31,13 @@ export default function StudentLoginPage() {
     }
     setSubmitting(true);
     try {
-      const loggedIn = await loginCampus(trimmedEmail, password);
+      const loggedIn = await loginStudentPortal(trimmedEmail, password);
       navigate(loggedIn.portal_redirect || "/workspace", { replace: true });
     } catch (err) {
       setError(
         err.status === 401
-          ? "Invalid college email ID or password. First-time users must Sign Up with their @kongu.edu / @kongu.ac.in email first."
-          : err.message || "Unable to sign in."
+          ? "Invalid student email ID or password. First-time students must Sign Up first."
+          : err.message || "Unable to sign in as Student."
       );
     } finally {
       setSubmitting(false);
@@ -49,15 +49,15 @@ export default function StudentLoginPage() {
       <div className="auth-card">
         <div className="brand-header">
           <span className="brand-badge">Kongu Engineering College</span>
-          <h1>CampusConnect</h1>
-          <p>Common Campus Login • Official College Email Required</p>
+          <h1>CampusConnect Student Login</h1>
+          <p>Student Portal • Official College Email Required</p>
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="form-group">
-            <label htmlFor="campus-email">Official College Email ID</label>
+            <label htmlFor="campus-email">Official Student Email ID</label>
             <input
               id="campus-email"
               type="email"
@@ -94,7 +94,7 @@ export default function StudentLoginPage() {
           </div>
 
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
-            {submitting ? "Signing In..." : "Sign In"}
+            {submitting ? "Signing In..." : "Sign In as Student"}
           </button>
         </form>
 
@@ -114,9 +114,13 @@ export default function StudentLoginPage() {
         >
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Link to="/signup">Student Sign Up</Link>
+            <Link to="/staff-login">Staff Login →</Link>
             <Link to="/staff-register">Staff Registration</Link>
           </div>
-          <Link to="/canteen-login">Canteen Admin Login →</Link>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link to="/admin-login">Admin Login →</Link>
+            <Link to="/canteen-login">Canteen Admin Login →</Link>
+          </div>
         </div>
       </div>
     </div>

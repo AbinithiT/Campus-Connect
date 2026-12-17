@@ -5,8 +5,10 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import StudentLayout from "./components/StudentLayout";
 import { AuthProvider } from "./context/AuthContext";
 import AccountActivatePage from "./pages/AccountActivatePage";
+import AdminLoginPage from "./pages/AdminLoginPage";
 import CampusHubPage from "./pages/CampusHubPage";
 import CanteenLoginPage from "./pages/CanteenLoginPage";
+import StaffLoginPage from "./pages/StaffLoginPage";
 import StaffRegisterPage from "./pages/StaffRegisterPage";
 import StudentLoginPage from "./pages/StudentLoginPage";
 import StudentSignupPage from "./pages/StudentSignupPage";
@@ -36,9 +38,11 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<StudentLoginPage />} />
+          <Route path="/staff-login" element={<StaffLoginPage />} />
           <Route path="/signup" element={<StudentSignupPage />} />
           <Route path="/staff-register" element={<StaffRegisterPage />} />
           <Route path="/activate" element={<AccountActivatePage />} />
+          <Route path="/admin-login" element={<AdminLoginPage />} />
           <Route path="/canteen-login" element={<CanteenLoginPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
@@ -68,7 +72,7 @@ export default function App() {
           <Route
             path="/admin-portal"
             element={
-              <ProtectedRoute allowedRoles={["MAIN_ADMIN"]} loginPath="/login">
+              <ProtectedRoute allowedRoles={["MAIN_ADMIN"]} loginPath="/admin-login">
                 <AdminLayout />
               </ProtectedRoute>
             }

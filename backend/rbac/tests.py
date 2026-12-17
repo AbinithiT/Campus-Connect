@@ -367,3 +367,79 @@ class RbacAndModulesTestSuite(APITestCase):
             ).status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+    def test_06_simplified_staff_registration_and_admin_portal_login(self):
+        # Multiple staff can self-register without staff_id, designation, or staff type
+        for idx in (1, 2):
+            resp = self.client.post(
+                reverse("auth-staff-register"),
+                {
+                    "full_name": f"Staff Member {idx}",
+                    "email": f"staff.simple{idx}@kongu.edu",
+                    "department": "CSE",
+                    "contact_number": f"987654320{idx}",
+                    "password": self.password,
+                    "confirm_password": self.password,
+                },
+                format="json",
+            )
+            self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+            user_obj = User.objects.get(email=f"staff.simple{idx}@kongu.edu")
+            self.assertIsNone(user_obj.staff_id)
+            self.assertEqual(user_obj.account_status, AccountStatus.PENDING)
+
+        # Student / non-admin cannot use Admin Portal Login
+        denied = self.client.post(
+            reverse("auth-admin-login"),
+            {"email": self.student.email, "password": self.password},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Main Administrator logs into Admin Portal Login successfully
+        allowed = self.client.post(
+            reverse("auth-admin-login"),
+            {"email": self.main_admin.email, "password": self.password},
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertIn("MAIN_ADMIN", allowed.data["user"]["active_roles"])
+
+    def test_07_separate_student_and_staff_login_endpoints(self):
+        # Student succeeds on student-login, rejected on staff-login
+        self.assertEqual(
+            self.client.post(
+                reverse("auth-student-login"),
+                {"email": self.student.email, "password": self.password},
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self.client.logout()
+        self.assertEqual(
+            self.client.post(
+                reverse("auth-staff-login"),
+                {"email": self.student.email, "password": self.password},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Active staff succeeds on staff-login, rejected on student-login
+        self.assertEqual(
+            self.client.post(
+                reverse("auth-staff-login"),
+                {"email": self.general_staff.email, "password": self.password},
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self.client.logout()
+        self.assertEqual(
+            self.client.post(
+                reverse("auth-student-login"),
+                {"email": self.general_staff.email, "password": self.password},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )

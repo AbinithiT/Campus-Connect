@@ -34,8 +34,26 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const loginStudentPortal = async (email, password) => {
+    const data = await authApi.loginStudentPortal(email, password);
+    setUser(data.user);
+    return data.user;
+  };
+
+  const loginStaffPortal = async (email, password) => {
+    const data = await authApi.loginStaffPortal(email, password);
+    setUser(data.user);
+    return data.user;
+  };
+
   const loginCanteenPortal = async (email, password) => {
     const data = await authApi.loginCanteenPortal(email, password);
+    setUser(data.user);
+    return data.user;
+  };
+
+  const loginAdminPortal = async (email, password) => {
+    const data = await authApi.loginAdminPortal(email, password);
     setUser(data.user);
     return data.user;
   };
@@ -56,7 +74,10 @@ export function AuthProvider({ children }) {
         refreshUser,
         signupCampus,
         loginCampus,
+        loginStudentPortal,
+        loginStaffPortal,
         loginCanteenPortal,
+        loginAdminPortal,
         logout,
       }}
     >

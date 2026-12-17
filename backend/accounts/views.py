@@ -9,7 +9,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import AccountStatus, User
+from accounts.models import AccountCategory, AccountStatus, User
 from accounts.serializers import (
     AccountActivateSerializer,
     LoginSerializer,
@@ -199,6 +199,87 @@ class CampusLoginView(APIView):
         )
 
 
+def _perform_category_portal_login(request, *, expected_category: str, audit_prefix: str, denied_message: str):
+    """Shared credential + category validation helper for separate Student and Staff login portals."""
+    serializer = LoginSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    user, status_error = _authenticate_college_email(
+        request,
+        serializer.validated_data["email"],
+        serializer.validated_data["password"],
+    )
+    if status_error:
+        log_security_event(
+            user=user,
+            action=f"{audit_prefix}_BLOCKED_STATUS",
+            object_type="User",
+            object_id=user.id if user else "",
+            metadata={"email": serializer.validated_data["email"], "reason": status_error},
+            request=request,
+        )
+        return Response({"detail": status_error}, status=status.HTTP_403_FORBIDDEN)
+
+    if user is None:
+        return Response(
+            {"detail": "Invalid college email ID or password."},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    if user.account_category != expected_category:
+        log_security_event(
+            user=user,
+            action=f"{audit_prefix}_DENIED",
+            object_type="User",
+            object_id=user.id,
+            metadata={"email": user.email, "account_category": user.account_category},
+            request=request,
+        )
+        return Response({"detail": denied_message}, status=status.HTTP_403_FORBIDDEN)
+
+    login(request, user)
+    log_security_event(
+        user=user,
+        action=f"{audit_prefix}_SUCCESS",
+        object_type="User",
+        object_id=user.id,
+        metadata={"roles": sorted(user.get_active_role_codes())},
+        request=request,
+    )
+    return Response(
+        {"user": UserProfileSerializer(user).data},
+        status=status.HTTP_200_OK,
+    )
+
+
+class StudentPortalLoginView(APIView):
+    """Dedicated Student Login endpoint rejecting Staff and Administrator accounts."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        return _perform_category_portal_login(
+            request,
+            expected_category=AccountCategory.STUDENT,
+            audit_prefix="STUDENT_PORTAL_LOGIN",
+            denied_message="This login form is for Student accounts only. Staff must use Staff Login.",
+        )
+
+
+class StaffPortalLoginView(APIView):
+    """Dedicated Staff Login endpoint requiring approved STAFF category."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        return _perform_category_portal_login(
+            request,
+            expected_category=AccountCategory.STAFF,
+            audit_prefix="STAFF_PORTAL_LOGIN",
+            denied_message="This login form is for approved Staff accounts only. Students must use Student Login.",
+        )
+
+
 class CanteenPortalLoginView(APIView):
     """
     Dedicated Canteen Admin Portal login.
@@ -252,6 +333,61 @@ class CanteenPortalLoginView(APIView):
             object_type="User",
             object_id=user.id,
             module_code="CANTEEN",
+            metadata={"roles": sorted(user.get_active_role_codes())},
+            request=request,
+        )
+        return Response(
+            {"user": UserProfileSerializer(user).data},
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminPortalLoginView(APIView):
+    """
+    Dedicated Main Administrator Console login.
+    Requires official college email ID and active MAIN_ADMIN privilege.
+    """
+
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user, status_error = _authenticate_college_email(
+            request,
+            serializer.validated_data["email"],
+            serializer.validated_data["password"],
+        )
+        if status_error:
+            return Response({"detail": status_error}, status=status.HTTP_403_FORBIDDEN)
+
+        if user is None:
+            return Response(
+                {"detail": "Invalid college email ID or password."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not user.is_main_admin:
+            log_security_event(
+                user=user,
+                action="ADMIN_PORTAL_LOGIN_DENIED",
+                object_type="User",
+                object_id=user.id,
+                metadata={"email": user.email, "roles": sorted(user.get_active_role_codes())},
+                request=request,
+            )
+            return Response(
+                {"detail": "You are not authorized to access the Main Administrator Console."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        login(request, user)
+        log_security_event(
+            user=user,
+            action="ADMIN_PORTAL_LOGIN",
+            object_type="User",
+            object_id=user.id,
             metadata={"roles": sorted(user.get_active_role_codes())},
             request=request,
         )

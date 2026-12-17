@@ -13,9 +13,20 @@ function getCookie(name) {
   return "";
 }
 
+async function safeFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new ApiError(
+      "Cannot connect to CampusConnect server. Ensure Vite frontend and Django backend are running, then refresh this page.",
+      0
+    );
+  }
+}
+
 async function ensureCsrfCookie() {
   if (!getCookie("csrftoken")) {
-    await fetch(`${API_BASE}/api/auth/csrf/`, {
+    await safeFetch(`${API_BASE}/api/auth/csrf/`, {
       method: "GET",
       credentials: "include",
     });
@@ -68,7 +79,7 @@ export async function apiRequest(path, options = {}) {
     }
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await safeFetch(`${API_BASE}${path}`, {
     ...options,
     method,
     headers,
@@ -132,8 +143,23 @@ export const authApi = {
       method: "POST",
       body: { email, password },
     }),
+  loginStudentPortal: (email, password) =>
+    apiRequest("/api/auth/student-login/", {
+      method: "POST",
+      body: { email, password },
+    }),
+  loginStaffPortal: (email, password) =>
+    apiRequest("/api/auth/staff-login/", {
+      method: "POST",
+      body: { email, password },
+    }),
   loginCanteenPortal: (email, password) =>
     apiRequest("/api/auth/canteen-login/", {
+      method: "POST",
+      body: { email, password },
+    }),
+  loginAdminPortal: (email, password) =>
+    apiRequest("/api/auth/admin-login/", {
       method: "POST",
       body: { email, password },
     }),

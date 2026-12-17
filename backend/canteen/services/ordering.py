@@ -20,7 +20,6 @@ from canteen.models import (
     OrderItem,
 )
 
-
 def generate_order_number() -> str:
     now_str = timezone.localtime(timezone.now()).strftime("%Y%m%d")
     suffix = uuid.uuid4().hex[:6].upper()

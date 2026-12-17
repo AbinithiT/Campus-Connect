@@ -176,9 +176,13 @@ class StaffSelfRegisterSerializer(serializers.Serializer):
 
     full_name = serializers.CharField(required=True, max_length=150, trim_whitespace=True)
     email = serializers.EmailField(required=True)
-    staff_id = serializers.CharField(required=True, max_length=64, trim_whitespace=True)
+    staff_id = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=64, trim_whitespace=True, default=None
+    )
     department = serializers.CharField(required=True, max_length=120, trim_whitespace=True)
-    designation = serializers.CharField(required=True, max_length=120, trim_whitespace=True)
+    designation = serializers.CharField(
+        required=False, allow_blank=True, max_length=120, trim_whitespace=True, default=""
+    )
     contact_number = serializers.CharField(required=True, max_length=24, trim_whitespace=True)
     password = serializers.CharField(required=True, write_only=True, trim_whitespace=False)
     confirm_password = serializers.CharField(required=True, write_only=True, trim_whitespace=False)
@@ -195,10 +199,14 @@ class StaffSelfRegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("An account with this college email ID already exists.")
         return cleaned
 
-    def validate_staff_id(self, value: str) -> str:
-        cleaned = value.strip().upper()
+    def validate_staff_id(self, value):
+        if value is None:
+            return None
+        cleaned = str(value).strip().upper()
+        if not cleaned:
+            return None
         if len(cleaned) < 2:
-            raise serializers.ValidationError("Valid Staff ID is required.")
+            raise serializers.ValidationError("Valid Staff ID must be at least 2 characters.")
         if User.objects.filter(staff_id__iexact=cleaned).exists():
             raise serializers.ValidationError("This Staff ID is already registered.")
         return cleaned
@@ -238,9 +246,9 @@ class StaffSelfRegisterSerializer(serializers.Serializer):
             username=_generate_unique_username(email),
             email=email,
             full_name=validated_data["full_name"].strip(),
-            staff_id=validated_data["staff_id"],
+            staff_id=validated_data.get("staff_id") or None,
             department=validated_data["department"].strip(),
-            designation=validated_data["designation"].strip(),
+            designation=(validated_data.get("designation") or "").strip(),
             contact_number=validated_data["contact_number"].strip(),
             password=validated_data["password"],
             role=UserRole.STAFF,

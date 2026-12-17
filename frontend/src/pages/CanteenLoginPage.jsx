@@ -119,7 +119,10 @@ export default function CanteenLoginPage() {
           }}
         >
           <span>Requires @kongu.edu / @kongu.ac.in</span>
-          <Link to="/login">← Common CampusConnect Login</Link>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link to="/login">← Student Login</Link>
+            <Link to="/staff-login">Staff Login</Link>
+          </div>
         </div>
       </div>
     </div>

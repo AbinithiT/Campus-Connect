@@ -46,7 +46,7 @@ export default function CampusHubPage() {
 
   const handleLogout = async () => {
     await logout();
-    navigate("/login", { replace: true });
+    navigate(isMainAdmin ? "/admin-login" : isStaff ? "/staff-login" : "/login", { replace: true });
   };
 
   const handleRoleRequest = async (e) => {
