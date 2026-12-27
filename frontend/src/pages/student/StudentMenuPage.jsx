@@ -2,6 +2,52 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { canteenApi } from "../../api/client";
 
+function getMenuPhoto(item) {
+  if (item?.image) return item.image;
+  const name = (item?.name || "").toLowerCase();
+  const cat = (item?.category_name || "").toLowerCase();
+
+  if (name.includes("biryani") || name.includes("fried rice") || name.includes("lemon rice")) {
+    return "/images/menu/biryani.jpg";
+  }
+  if (name.includes("meals") || name.includes("sambar") || name.includes("curd")) {
+    return "/images/menu/meals.jpg";
+  }
+  if (
+    name.includes("coffee") ||
+    name.includes("tea") ||
+    name.includes("lime") ||
+    name.includes("lassi") ||
+    name.includes("rose milk") ||
+    cat.includes("beverage") ||
+    cat.includes("juice")
+  ) {
+    return "/images/menu/beverages.jpg";
+  }
+  if (
+    name.includes("jamun") ||
+    name.includes("brownie") ||
+    cat.includes("dessert") ||
+    cat.includes("sweet")
+  ) {
+    return "/images/menu/desserts.jpg";
+  }
+  if (
+    name.includes("puff") ||
+    name.includes("samosa") ||
+    name.includes("sandwich") ||
+    name.includes("omelette") ||
+    cat.includes("snack") ||
+    cat.includes("bakery")
+  ) {
+    return "/images/menu/snacks.jpg";
+  }
+  if (cat.includes("meal") || cat.includes("rice")) {
+    return "/images/menu/meals.jpg";
+  }
+  return "/images/kec-canteen.jpg";
+}
+
 export default function StudentMenuPage() {
   const [locations, setLocations] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -198,11 +244,12 @@ export default function StudentMenuPage() {
           const isBusy = addingItemId === item.id;
           return (
             <div key={item.id} className="menu-card">
-              {item.image ? (
-                <img src={item.image} alt={item.name} className="menu-card-img" />
-              ) : (
-                <div className="menu-card-placeholder">{item.category_name}</div>
-              )}
+              <img
+                src={getMenuPhoto(item)}
+                alt={item.name}
+                className="menu-card-img"
+                loading="lazy"
+              />
               <div className="menu-card-body">
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                   <strong>{item.name}</strong>

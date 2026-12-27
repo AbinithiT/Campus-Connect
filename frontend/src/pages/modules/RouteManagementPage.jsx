@@ -1,22 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { routesApi } from "../../api/client";
-import StatusBadge from "../../components/StatusBadge";
+import KecCampusMap, {
+  EXTRA_CAMPUS_LANDMARKS,
+  getPlaceLatLng,
+  haversineMeters,
+} from "../../components/KecCampusMap";
+import KecLogo from "../../components/KecLogo";
+import ThemeToggle from "../../components/ThemeToggle";
 import { useAuth } from "../../context/AuthContext";
-
-const CAMPUS_BUILDINGS = [
-  { x: 4, y: 76, w: 13, h: 12, label: "Main Gate", fill: "#e0e7ff" },
-  { x: 4, y: 55, w: 13, h: 14, label: "Parking Bay", fill: "#f1f5f9" },
-  { x: 20, y: 56, w: 16, h: 15, label: "Main Block", fill: "#ede9fe" },
-  { x: 20, y: 78, w: 16, h: 12, label: "Mech Block", fill: "#f3f4f6" },
-  { x: 16, y: 28, w: 16, h: 15, label: "Central Library", fill: "#e0f2fe" },
-  { x: 34, y: 7, w: 23, h: 25, label: "IT Park (CSE / IT)", fill: "#dbeafe" },
-  { x: 58, y: 10, w: 12, h: 23, label: "ECE Block", fill: "#fce7f3" },
-  { x: 71, y: 12, w: 25, h: 35, label: "MBA / MCA PG Complex", fill: "#dcfce7" },
-  { x: 41, y: 42, w: 16, h: 15, label: "Main Canteen", fill: "#fef3c7" },
-  { x: 41, y: 66, w: 18, h: 18, label: "Convention Centre", fill: "#fae8ff" },
-  { x: 68, y: 59, w: 26, h: 29, label: "SNH Block & Mini-Canteen", fill: "#ffedd5" },
-];
+import { fetchWalkingRoute } from "../../utils/osrmRouting";
 
 const BLOCK_FILTERS = [
   { label: "All Campus", query: "" },
@@ -27,22 +20,6 @@ const BLOCK_FILTERS = [
   { label: "Canteens", query: "Canteen" },
 ];
 
-function shortMapLabel(place) {
-  if (place.place_code === "MBA-BLK") return "MBA • Hall 104";
-  if (place.place_code === "MCA-101") return "MCA • 101";
-  if (place.place_code === "MCA-202") return "MCA • 202";
-  if (place.place_code === "MCA-LAB1") return "MCA • Lab 1";
-  if (place.place_code === "MCA-CANTEEN") return "MCA Canteen";
-  if (place.room_number && place.place_type !== "CANTEEN" && place.place_type !== "BLOCK") {
-    return `${place.block_name.replace(" Block", "")} • ${place.room_number}`;
-  }
-  return place.name
-    .replace(" (Dr. M.S. Swaminathan)", "")
-    .replace("Kongu Convention Centre & ", "")
-    .replace(" & Food Court", "")
-    .replace("KEC ", "");
-}
-
 export default function RouteManagementPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -51,16 +28,47 @@ export default function RouteManagementPage() {
   const activeRoles = user?.active_roles || [];
   const isManager = activeRoles.includes("ROUTE_MANAGER") || activeRoles.includes("MAIN_ADMIN");
 
-  const [tab, setTab] = useState("map");
   const [allPlaces, setAllPlaces] = useState([]);
   const [places, setPlaces] = useState([]);
-  const [routes, setRoutes] = useState([]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [typeFilter, setTypeFilter] = useState("");
   const [blockChip, setBlockChip] = useState("");
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState(searchParams.get("to") || "");
   const [navResult, setNavResult] = useState(null);
+  const [userLocation, setUserLocation] = useState(null);
+  const [useGpsOrigin, setUseGpsOrigin] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const [isLiveTracking, setIsLiveTracking] = useState(false);
+  const [roadRoute, setRoadRoute] = useState(null);
+  const [routingLoading, setRoutingLoading] = useState(false);
+  const [routingError, setRoutingError] = useState("");
+  const [activeStepIdx, setActiveStepIdx] = useState(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [showAllSteps, setShowAllSteps] = useState(false);
+  const watchIdRef = useRef(null);
+
+  const speakText = (text) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-IN";
+      utter.rate = 0.96;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore browsers that block autoplay speech
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   const [placeForm, setPlaceForm] = useState({
     place_code: "",
@@ -73,17 +81,6 @@ export default function RouteManagementPage() {
     stepsText: "",
     map_x: 50,
     map_y: 50,
-  });
-
-  const [routeForm, setRouteForm] = useState({
-    route_code: "",
-    route_name: "",
-    origin: "",
-    destination: "KEC Main Gate",
-    stopsText: "",
-    departure_time: "07:30",
-    arrival_time: "08:30",
-    vehicle_number: "",
   });
 
   const [error, setError] = useState("");
@@ -109,15 +106,6 @@ export default function RouteManagementPage() {
     }
   };
 
-  const loadRoutes = async () => {
-    try {
-      const res = await routesApi.listRoutes();
-      setRoutes(res.results || res);
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
   useEffect(() => {
     loadPlaces("", "", true).then((list) => {
       const initialTo = searchParams.get("to");
@@ -131,17 +119,128 @@ export default function RouteManagementPage() {
         }
       }
     });
-    loadRoutes();
   }, []);
+
+  const stopLiveTracking = () => {
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setIsLiveTracking(false);
+  };
+
+  useEffect(() => {
+    return () => stopLiveTracking();
+  }, []);
+
+  const handleToggleLiveTracking = () => {
+    if (isLiveTracking) {
+      stopLiveTracking();
+      return;
+    }
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported by this browser.");
+      return;
+    }
+    setLocationError("");
+    setUseGpsOrigin(true);
+    setFromId("__GPS__");
+    setIsLiveTracking(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        setUserLocation({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        });
+      },
+      (err) => {
+        stopLiveTracking();
+        if (err.code === 1) {
+          setLocationError("Location permission denied. Allow location access to enable live navigation.");
+        } else {
+          setLocationError("Unable to track live GPS position right now.");
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+    );
+  };
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported by this browser.");
+      return;
+    }
+    setLocating(true);
+    setLocationError("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const loc = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        };
+        setUserLocation(loc);
+        setUseGpsOrigin(true);
+        setFromId("__GPS__");
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === 1) {
+          setLocationError("Location permission denied. Allow location access in your browser to see your position.");
+        } else if (err.code === 2) {
+          setLocationError("Current location is unavailable right now. Try again outside or check device GPS.");
+        } else {
+          setLocationError("Location request timed out. Please try again.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+    );
+  };
 
   const handleNavigate = async (originVal = fromId, destVal = toId) => {
     if (!destVal) {
-      setError("Select a destination classroom, lab, block, or canteen.");
+      setError("Select a destination classroom, lab, block, hostel, or canteen.");
       return;
     }
     setError("");
+
+    const originList = allPlaces.length ? allPlaces : places;
+    const isExtOrigin = String(originVal).startsWith("ext-");
+    const isExtDest = String(destVal).startsWith("ext-");
+
+    // For OSM landmarks (hostels, EEE, Chemical & Food, etc.) not yet in backend DB,
+    // handle navigation locally using their verified OSM coordinates + OpenRouteService.
+    if (isExtOrigin || isExtDest) {
+      const originObj =
+        originVal === "__GPS__"
+          ? null
+          : isExtOrigin
+            ? EXTRA_CAMPUS_LANDMARKS.find((p) => p.id === originVal)
+            : originList.find((p) => String(p.id) === String(originVal));
+      const destObj = isExtDest
+        ? EXTRA_CAMPUS_LANDMARKS.find((p) => p.id === destVal)
+        : originList.find((p) => String(p.id) === String(destVal));
+
+      if (!destObj) return;
+      const dist =
+        originObj && destObj
+          ? haversineMeters(getPlaceLatLng(originObj), getPlaceLatLng(destObj))
+          : 0;
+      setNavResult({
+        origin: originObj,
+        destination: destObj,
+        distance_meters: dist,
+        estimated_minutes: Math.max(1, Math.ceil(dist / 75)),
+        steps: destObj.directions_steps || [`Walk directly to ${destObj.name}.`],
+      });
+      return;
+    }
+
+    const apiOrigin = originVal === "__GPS__" ? "" : originVal;
     try {
-      const res = await routesApi.navigate(originVal, destVal);
+      const res = await routesApi.navigate(apiOrigin, destVal);
       setNavResult(res);
     } catch (err) {
       setError(err.message);
@@ -195,66 +294,166 @@ export default function RouteManagementPage() {
     }
   };
 
-  const handleCreateRoute = async (e) => {
-    e.preventDefault();
-    setError("");
-    setMessage("");
-    try {
-      await routesApi.createRoute({
-        route_code: routeForm.route_code.trim().toUpperCase(),
-        route_name: routeForm.route_name.trim(),
-        origin: routeForm.origin.trim(),
-        destination: routeForm.destination.trim(),
-        stops: routeForm.stopsText
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        departure_time: routeForm.departure_time,
-        arrival_time: routeForm.arrival_time,
-        vehicle_number: routeForm.vehicle_number.trim(),
-      });
-      setRouteForm({
-        ...routeForm,
-        route_code: "",
-        route_name: "",
-        origin: "",
-        stopsText: "",
-        vehicle_number: "",
-      });
-      setMessage("Campus bus route created.");
-      await loadRoutes();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const toggleActive = async (route) => {
-    setError("");
-    try {
-      await routesApi.updateRoute(route.id, { is_active: !route.is_active });
-      await loadRoutes();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
+  const basePlaces = allPlaces.length ? allPlaces : places;
+  const allSelectablePlaces = [
+    ...basePlaces,
+    ...EXTRA_CAMPUS_LANDMARKS.filter(
+      (lm) => !basePlaces.some((p) => p.place_code === lm.place_code)
+    ),
+  ];
 
   const originPlace = navResult?.origin;
-  const destPlace = navResult?.destination;
+  const destPlace =
+    navResult?.destination ||
+    allSelectablePlaces.find((p) => String(p.id) === String(toId));
   const visibleMapPlaces = places.length > 0 ? places : allPlaces;
+
+  // Fetch real high-resolution curved pedestrian route from OSRM (captures every slight bend & turn)
+  useEffect(() => {
+    if (!destPlace) {
+      setRoadRoute(null);
+      setRoutingError("");
+      setActiveStepIdx(null);
+      return;
+    }
+
+    const originLatLng =
+      useGpsOrigin && userLocation
+        ? [userLocation.lat, userLocation.lng]
+        : originPlace
+          ? getPlaceLatLng(originPlace)
+          : null;
+
+    if (!originLatLng) return;
+
+    const destLatLng = getPlaceLatLng(destPlace);
+    if (!useGpsOrigin && originPlace?.id === destPlace.id) {
+      setRoadRoute(null);
+      setRoutingError("");
+      setActiveStepIdx(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setRoutingLoading(true);
+    setRoutingError("");
+
+    fetchWalkingRoute(originLatLng, destLatLng, controller.signal, destPlace.name)
+      .then((res) => {
+        setRoadRoute(res);
+        setActiveStepIdx(res.steps.length > 0 ? 0 : null);
+        setRoutingLoading(false);
+        if (voiceEnabled && res.steps.length > 0) {
+          speakText(res.steps[0].text);
+        }
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        setRoadRoute(null);
+        setRoutingError("Live road-path router unavailable right now; showing campus directions.");
+        setRoutingLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    destPlace?.id,
+    originPlace?.id,
+    useGpsOrigin,
+    userLocation ? Math.round(userLocation.lat * 10000) : null,
+    userLocation ? Math.round(userLocation.lng * 10000) : null,
+  ]);
+
+  const gpsDistanceMeters =
+    useGpsOrigin && userLocation && destPlace
+      ? haversineMeters([userLocation.lat, userLocation.lng], getPlaceLatLng(destPlace))
+      : null;
+  const gpsMinutes = gpsDistanceMeters !== null ? Math.max(1, Math.ceil(gpsDistanceMeters / 75)) : null;
+
+  // Build indoor floor guidance so voice explicitly announces "Go to First Floor / Second Floor"
+  const indoorFloorSteps = destPlace
+    ? (() => {
+        const list = [];
+        const hasFloor =
+          destPlace.floor &&
+          !["All Floors", "Campus Block", "Hostel Block", "Ground Level"].includes(destPlace.floor);
+        if (hasFloor) {
+          list.push(
+            `Inside ${destPlace.block_name}, go to ${destPlace.floor}${
+              destPlace.room_number ? `, Room ${destPlace.room_number}` : ""
+            }.`
+          );
+        }
+        if (destPlace.directions_steps?.length) {
+          destPlace.directions_steps.forEach((s) => {
+            if (!list.includes(s)) list.push(s);
+          });
+        }
+        return list;
+      })()
+    : [];
+
+  const handleToggleVoice = () => {
+    if (voiceEnabled) {
+      setVoiceEnabled(false);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      return;
+    }
+    setVoiceEnabled(true);
+    const activeOutdoor = roadRoute?.steps?.[activeStepIdx ?? 0];
+    const parts = [];
+    if (activeOutdoor) parts.push(activeOutdoor.text);
+    if (indoorFloorSteps.length > 0) parts.push(indoorFloorSteps[0]);
+    if (parts.length > 0) speakText(parts.join(". "));
+  };
+
+  const handleSpeakFullRoute = () => {
+    const allTexts = [
+      ...(roadRoute?.steps?.map((s) => s.text) || []),
+      ...indoorFloorSteps,
+    ];
+    if (allTexts.length === 0) return;
+    setVoiceEnabled(true);
+    speakText(allTexts.join(". "));
+  };
+
+  const handleStepClick = (idx) => {
+    setActiveStepIdx(idx);
+    const st = roadRoute?.steps?.[idx];
+    if (st && voiceEnabled) {
+      speakText(st.text);
+    }
+  };
+
+  const googleMapsUrl = destPlace
+    ? (() => {
+        const [dLat, dLng] = getPlaceLatLng(destPlace);
+        const base = `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${dLat},${dLng}`;
+        if (useGpsOrigin && userLocation) {
+          return `${base}&origin=${userLocation.lat},${userLocation.lng}`;
+        }
+        if (originPlace) {
+          const [oLat, oLng] = getPlaceLatLng(originPlace);
+          return `${base}&origin=${oLat},${oLng}`;
+        }
+        return base;
+      })()
+    : null;
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <header className="student-header">
-        <div>
-          <strong>CampusConnect • KEC Campus Map &amp; Classroom Navigator</strong>
-          <div style={{ fontSize: 13.5, color: "#cbd5e1" }}>
-            {isManager
-              ? "Route & Campus Map Manager Operations"
-              : "Detailed Kongu Engineering College Block, Floor & Classroom Wayfinding"}
-          </div>
-        </div>
+        <KecLogo
+          subtitle={
+            isManager
+              ? "Kongu Engineering College · Map & Route Management"
+              : "Kongu Engineering College · Campus Map"
+          }
+        />
         <nav className="student-nav">
-          <Link to="/workspace">← Workspace</Link>
+          <Link to="/workspace">Workspace</Link>
+          <ThemeToggle />
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -271,40 +470,22 @@ export default function RouteManagementPage() {
       <main className="portal-content" style={{ flex: 1 }}>
         <div className="page-header">
           <div>
-            <h2>Kongu Engineering College — Interactive Campus Map</h2>
-            <div style={{ fontSize: "0.94rem", color: "var(--text-secondary)" }}>
-              Select any block, classroom, lab, or canteen pin to get step-by-step walking directions
+            <h2>Campus Map &amp; Directions</h2>
+            <div style={{ fontSize: "0.92rem", color: "var(--text-secondary)", marginTop: 4 }}>
+              Find your current location, pick any block or classroom, and follow step-by-step directions.
             </div>
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              className={`btn ${tab === "map" ? "btn-primary" : "btn-secondary"}`}
-              onClick={() => setTab("map")}
-            >
-              Campus &amp; Classroom Map
-            </button>
-            <button
-              type="button"
-              className={`btn ${tab === "bus" ? "btn-primary" : "btn-secondary"}`}
-              onClick={() => setTab("bus")}
-            >
-              Bus / Shuttle Routes
-            </button>
           </div>
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
         {message && <div className="alert alert-success">{message}</div>}
 
-        {tab === "map" && (
-          <>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+        <div className="chip-row">
               {BLOCK_FILTERS.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
-                  className={`btn btn-sm ${blockChip === chip.query ? "btn-primary" : "btn-secondary"}`}
+                  className={`chip-btn ${blockChip === chip.query ? "active" : ""}`}
                   onClick={() => handleBlockChip(chip.query)}
                 >
                   {chip.label}
@@ -312,320 +493,286 @@ export default function RouteManagementPage() {
               ))}
             </div>
 
-            <div className="grid-2">
-              <div className="card">
-                <h3 className="card-title">Detailed Campus Layout (Blocks, Labs &amp; Classrooms)</h3>
-                <div className="campus-map-wrap">
-                  <svg viewBox="0 0 100 100" style={{ width: "100%", height: 470, display: "block" }}>
-                    {/* Perundurai Main Road & Green Quadrangle */}
-                    <rect x="0" y="92" width="100" height="8" fill="#cbd5e1" />
-                    <text x="50" y="97" textAnchor="middle" fontSize="2.5" fontWeight="700" fill="#334155">
-                      PERUNDURAI – ERODE MAIN ROAD
-                    </text>
-                    <ellipse cx="32" cy="50" rx="10" ry="7" fill="#dcfce7" stroke="#86efac" strokeWidth="0.4" />
-                    <text x="32" y="50.7" textAnchor="middle" fontSize="2.1" fontWeight="600" fill="#166534">
-                      Central Lawn
-                    </text>
-
-                    {/* Compass Rose */}
-                    <g transform="translate(93, 9)">
-                      <circle cx="0" cy="0" r="4.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.4" />
-                      <text x="0" y="-1.2" textAnchor="middle" fontSize="2.4" fontWeight="700" fill="#4338ca">
-                        N
-                      </text>
-                      <text x="0" y="2.8" textAnchor="middle" fontSize="1.9" fill="#64748b">
-                        ▲
-                      </text>
-                    </g>
-
-                    {/* Paved Campus Walkways */}
-                    <path
-                      d="M10,82 L14,64 L28,65 L28,78 M28,65 L26,40 L45,31 L62,32 L75,46 M28,65 L49,52 L45,31 M49,52 L75,46 L74,68 M28,65 L50,72 L49,52 M50,72 L74,68 L49,52"
-                      stroke="#94a3b8"
-                      strokeWidth="1.2"
-                      fill="none"
-                      strokeDasharray="1.8 1.2"
-                    />
-
-                    {/* Named Building Footprints */}
-                    {CAMPUS_BUILDINGS.map((b) => (
-                      <g key={b.label}>
-                        <rect
-                          x={b.x}
-                          y={b.y}
-                          width={b.w}
-                          height={b.h}
-                          rx="1.8"
-                          fill={b.fill}
-                          stroke="#94a3b8"
-                          strokeWidth="0.45"
-                        />
-                        <text
-                          x={b.x + b.w / 2}
-                          y={b.y + b.h - 1.4}
-                          textAnchor="middle"
-                          fontSize="2.0"
-                          fontWeight="700"
-                          fill="#334155"
-                        >
-                          {b.label}
-                        </text>
-                      </g>
-                    ))}
-
-                    {/* Active Multi-Waypoint Walking Route */}
-                    {navResult?.polyline_points?.length > 1 && (
-                      <>
-                        <polyline
-                          points={navResult.polyline_points.map((pt) => `${pt.x},${pt.y}`).join(" ")}
-                          fill="none"
-                          stroke="#4f46e5"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        {navResult.polyline_points.slice(1, -1).map((pt, i) => (
-                          <circle
-                            key={i}
-                            cx={pt.x}
-                            cy={pt.y}
-                            r="1.1"
-                            fill="#ffffff"
-                            stroke="#4f46e5"
-                            strokeWidth="0.6"
-                          />
-                        ))}
-                      </>
-                    )}
-
-                    {/* Detailed Place Pins with Readable Names */}
-                    {visibleMapPlaces.map((p) => {
-                      const isOrigin = originPlace?.id === p.id;
-                      const isDest = destPlace?.id === p.id;
-                      const fill = isDest ? "#d97706" : isOrigin ? "#15803d" : "#4338ca";
-                      const label = shortMapLabel(p);
-                      const pillWidth = Math.min(26, Math.max(12, label.length * 1.18));
-                      return (
-                        <g
-                          key={p.id}
-                          style={{ cursor: "pointer" }}
-                          onClick={() => {
-                            setToId(String(p.id));
-                            handleNavigate(fromId, String(p.id));
-                          }}
-                        >
-                          {isDest && (
-                            <circle
-                              cx={p.map_x}
-                              cy={p.map_y}
-                              r="4.2"
-                              fill="rgba(217, 119, 6, 0.22)"
-                            />
-                          )}
-                          <circle
-                            cx={p.map_x}
-                            cy={p.map_y}
-                            r={isDest || isOrigin ? 2.6 : 1.9}
-                            fill={fill}
-                            stroke="#ffffff"
-                            strokeWidth="0.6"
-                          />
-                          <rect
-                            x={p.map_x - pillWidth / 2}
-                            y={p.map_y - 5.9}
-                            width={pillWidth}
-                            height="3.2"
-                            rx="1.2"
-                            fill={isDest ? "#fef3c7" : isOrigin ? "#dcfce7" : "rgba(255,255,255,0.92)"}
-                            stroke={fill}
-                            strokeWidth="0.3"
-                          />
-                          <text
-                            x={p.map_x}
-                            y={p.map_y - 3.6}
-                            textAnchor="middle"
-                            fontSize="2.0"
-                            fontWeight="700"
-                            fill="#0f172a"
-                          >
-                            {label}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
-                <div style={{ display: "flex", gap: 16, marginTop: 12, fontSize: "0.9rem", color: "var(--text-secondary)", flexWrap: "wrap" }}>
-                  <span>🟢 Green: Start Location</span>
-                  <span>🟠 Amber: Selected Classroom / Destination</span>
-                  <span>🟣 Indigo: Click any named pin to navigate</span>
-                </div>
+            <div className="campus-map-layout">
+              <div className="card" style={{ marginBottom: 0 }}>
+                <KecCampusMap
+                  places={visibleMapPlaces}
+                  originPlace={originPlace}
+                  destPlace={destPlace}
+                  roadRoute={roadRoute}
+                  activeStepIdx={activeStepIdx}
+                  userLocation={userLocation}
+                  useGpsOrigin={useGpsOrigin}
+                  locating={locating}
+                  isLiveTracking={isLiveTracking}
+                  locationError={locationError}
+                  onLocateMe={handleLocateMe}
+                  onToggleLiveTracking={handleToggleLiveTracking}
+                  onSelectPlace={(p) => {
+                    setToId(String(p.id));
+                    handleNavigate(fromId, String(p.id));
+                  }}
+                />
               </div>
 
-              <div className="card">
-                <h3 className="card-title">Step-by-Step Classroom &amp; Block Directions</h3>
-                <div className="grid-2" style={{ gap: 12 }}>
-                  <div className="form-group">
-                    <label>Starting Point (From)</label>
-                    <select
-                      className="form-control"
-                      value={fromId}
-                      onChange={(e) => {
-                        setFromId(e.target.value);
-                        if (toId) handleNavigate(e.target.value, toId);
-                      }}
-                    >
-                      {(allPlaces.length ? allPlaces : places).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label>Destination (Classroom / Lab / Block)</label>
-                    <select
-                      className="form-control"
-                      value={toId}
-                      onChange={(e) => {
-                        setToId(e.target.value);
-                        handleNavigate(fromId, e.target.value);
-                      }}
-                    >
-                      <option value="">Select destination</option>
-                      {(allPlaces.length ? allPlaces : places).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.floor})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              <div className="card campus-directions-card" style={{ marginBottom: 0 }}>
+                <h3 className="card-title">Directions</h3>
+                <div className="form-group">
+                  <label>Starting point</label>
+                  <select
+                    className="form-control"
+                    value={fromId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "__GPS__") {
+                        setFromId("__GPS__");
+                        if (!userLocation) {
+                          handleLocateMe();
+                        } else {
+                          setUseGpsOrigin(true);
+                        }
+                        return;
+                      }
+                      setUseGpsOrigin(false);
+                      setFromId(val);
+                      if (toId) handleNavigate(val, toId);
+                    }}
+                  >
+                    <option value="__GPS__">
+                      {userLocation
+                        ? `My Current Location (GPS ±${Math.round(userLocation.accuracy || 0)} m)`
+                        : "My Current Location (use GPS)"}
+                    </option>
+                    {allSelectablePlaces.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  style={{ marginBottom: 16 }}
-                  onClick={() => handleNavigate(fromId, toId)}
-                >
-                  Show Navigation Steps
-                </button>
+                <div className="form-group">
+                  <label>Destination</label>
+                  <select
+                    className="form-control"
+                    value={toId}
+                    onChange={(e) => {
+                      setToId(e.target.value);
+                      handleNavigate(fromId, e.target.value);
+                    }}
+                  >
+                    <option value="">Select destination</option>
+                    {allSelectablePlaces.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.floor})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                {navResult ? (
+                <div className="dir-action-row">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleNavigate(fromId, toId)}
+                  >
+                    Show Directions
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${voiceEnabled ? "btn-success" : "btn-secondary"}`}
+                    onClick={handleToggleVoice}
+                  >
+                    {voiceEnabled ? "Voice On" : "Voice Off"}
+                  </button>
+                  {destPlace && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleSpeakFullRoute}
+                    >
+                      Speak Route
+                    </button>
+                  )}
+                  {googleMapsUrl && (
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Google Maps
+                    </a>
+                  )}
+                </div>
+
+                {destPlace && navResult ? (
                   <div>
+                    {roadRoute?.steps?.length > 0 && (
+                      <div className="nav-banner">
+                        <span className="nav-banner-icon">
+                          {(roadRoute.steps[activeStepIdx ?? 0] || roadRoute.steps[0]).symbol}
+                        </span>
+                        <div className="nav-banner-main">
+                          <div className="nav-banner-title">
+                            {(roadRoute.steps[activeStepIdx ?? 0] || roadRoute.steps[0]).text}
+                          </div>
+                          <div className="nav-banner-meta">
+                            Step {(activeStepIdx ?? 0) + 1} of {roadRoute.steps.length} ·{" "}
+                            {roadRoute.distanceLabel} · ~{roadRoute.durationMinutes} min walk
+                            {isLiveTracking ? " · Live GPS" : ""}
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{
+                              background: "rgba(255,255,255,0.16)",
+                              color: "#fff",
+                              padding: "4px 8px",
+                            }}
+                            disabled={(activeStepIdx ?? 0) <= 0}
+                            onClick={() => handleStepClick(Math.max(0, (activeStepIdx ?? 0) - 1))}
+                            title="Previous step"
+                          >
+                            ‹
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{
+                              background: "rgba(255,255,255,0.16)",
+                              color: "#fff",
+                              padding: "4px 8px",
+                            }}
+                            disabled={(activeStepIdx ?? 0) >= roadRoute.steps.length - 1}
+                            onClick={() =>
+                              handleStepClick(
+                                Math.min(roadRoute.steps.length - 1, (activeStepIdx ?? 0) + 1)
+                              )
+                            }
+                            title="Next step"
+                          >
+                            ›
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="alert alert-info">
-                      <strong>Destination:</strong> {navResult.destination.name}
-                      <br />
-                      <strong>Building &amp; Floor:</strong> {navResult.destination.block_name} •{" "}
-                      {navResult.destination.floor}
-                      {navResult.destination.room_number
-                        ? ` • Room ${navResult.destination.room_number}`
-                        : ""}
-                      {navResult.destination.landmark
-                        ? ` (Near ${navResult.destination.landmark})`
-                        : ""}
-                      <br />
-                      <strong>Estimated Walk:</strong> ~{navResult.distance_meters} m (
-                      {navResult.estimated_minutes} min)
+                      <strong>{destPlace.name}</strong>
+                      <div style={{ marginTop: 4, fontSize: "0.87rem" }}>
+                        {destPlace.block_name} · {destPlace.floor}
+                        {destPlace.room_number ? ` · Room ${destPlace.room_number}` : ""}
+                      </div>
+                      {destPlace.landmark && (
+                        <div style={{ marginTop: 2, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+                          Near {destPlace.landmark}
+                        </div>
+                      )}
+                      <div style={{ marginTop: 6, fontSize: "0.86rem", fontWeight: 600 }}>
+                        {routingLoading
+                          ? "Finding shortest campus & walkway route..."
+                          : roadRoute
+                            ? `${roadRoute.distanceLabel} via ${roadRoute.source?.includes("Campus") ? "inside campus walkways" : "walkways"} (~${roadRoute.durationMinutes} min walk)${roadRoute.savedMeters > 15 ? ` · ${roadRoute.savedMeters} m shorter than road` : ""}`
+                            : gpsDistanceMeters !== null
+                              ? `Approx. ${gpsDistanceMeters >= 1000 ? `${(gpsDistanceMeters / 1000).toFixed(2)} km` : `${gpsDistanceMeters} m`} straight-line (~${gpsMinutes} min walk)`
+                              : `Approx. ${navResult.distance_meters} m (${navResult.estimated_minutes} min walk)`}
+                      </div>
                     </div>
-                    <ol className="step-list">
-                      {navResult.steps.map((s, idx) => (
-                        <li key={idx}>{s}</li>
-                      ))}
-                    </ol>
+
+                    {routingError && (
+                      <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: 10 }}>
+                        {routingError}
+                      </div>
+                    )}
+
+                    {roadRoute?.steps?.length > 0 ? (
+                      <>
+                        <button
+                          type="button"
+                          className="steps-toggle-btn"
+                          onClick={() => setShowAllSteps((v) => !v)}
+                        >
+                          <span>
+                            {showAllSteps
+                              ? "Hide full route steps"
+                              : `Show all steps (${roadRoute.steps.length + indoorFloorSteps.length})`}
+                          </span>
+                          <span>{showAllSteps ? "▴" : "▾"}</span>
+                        </button>
+
+                        {showAllSteps && (
+                          <div style={{ marginTop: 10 }}>
+                            <div style={{ fontSize: "0.76rem", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 }}>
+                              Turn-by-turn route (click to focus)
+                            </div>
+                            <ul className="turn-list">
+                              {roadRoute.steps.map((st, idx) => (
+                                <li
+                                  key={idx}
+                                  className={`turn-item ${idx === activeStepIdx ? "is-active" : ""}`}
+                                  style={{ cursor: "pointer" }}
+                                  onClick={() => handleStepClick(idx)}
+                                >
+                                  <span className="turn-icon">{st.symbol}</span>
+                                  <div className="turn-body">
+                                    <div>{st.text}</div>
+                                    {st.distanceMeters > 0 && (
+                                      <div className="turn-dist">{st.distanceLabel}</div>
+                                    )}
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+
+                            {indoorFloorSteps.length > 0 && (
+                              <div style={{ marginTop: 12 }}>
+                                <div style={{ fontSize: "0.76rem", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 }}>
+                                  Inside {destPlace.block_name} (tap to hear)
+                                </div>
+                                <ol className="step-list">
+                                  {indoorFloorSteps.map((s, idx) => (
+                                    <li
+                                      key={idx}
+                                      style={{ cursor: "pointer" }}
+                                      onClick={() => speakText(s)}
+                                    >
+                                      {s}
+                                    </li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <ol className="step-list">
+                        {useGpsOrigin && userLocation && (
+                          <li>
+                            Walk from your current GPS position ({userLocation.lat.toFixed(5)}, {userLocation.lng.toFixed(5)}) toward {destPlace.block_name}.
+                          </li>
+                        )}
+                        {(useGpsOrigin && destPlace.directions_steps?.length
+                          ? destPlace.directions_steps
+                          : navResult.steps
+                        ).map((s, idx) => (
+                          <li key={idx}>{s}</li>
+                        ))}
+                      </ol>
+                    )}
                   </div>
                 ) : (
-                  <p style={{ color: "var(--text-secondary)" }}>
-                    Choose a destination classroom, lab, or canteen or click a named pin on the map.
+                  <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem" }}>
+                    Select a destination or click any pin on the map to view walking steps.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="card">
-              <div className="page-header" style={{ marginBottom: 14 }}>
-                <h3 className="card-title" style={{ margin: 0 }}>
-                  Directory: Classrooms, Labs, Blocks &amp; Canteens ({places.length})
-                </h3>
-                <form onSubmit={handleSearch} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <input
-                    className="form-control"
-                    style={{ width: 230 }}
-                    placeholder="Room 204, VLSI, MCA, SNH..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                  <select
-                    className="form-control"
-                    style={{ width: 170 }}
-                    value={typeFilter}
-                    onChange={(e) => {
-                      setTypeFilter(e.target.value);
-                      loadPlaces(searchQuery, e.target.value);
-                    }}
-                  >
-                    <option value="">All Types</option>
-                    <option value="CLASSROOM">Classrooms</option>
-                    <option value="LAB">Labs</option>
-                    <option value="BLOCK">Blocks</option>
-                    <option value="CANTEEN">Canteens</option>
-                    <option value="FACILITY">Facilities</option>
-                  </select>
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Search
-                  </button>
-                </form>
-              </div>
-
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Place / Classroom Name</th>
-                      <th>Block, Floor &amp; Room</th>
-                      <th>Landmark</th>
-                      <th>Navigate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {places.map((p) => (
-                      <tr key={p.id}>
-                        <td>
-                          <strong>{p.place_code}</strong>
-                        </td>
-                        <td>
-                          <strong>{p.name}</strong>
-                          <div style={{ fontSize: "0.86rem", color: "var(--text-muted)" }}>
-                            {p.place_type_display}
-                          </div>
-                        </td>
-                        <td>
-                          {p.block_name} • {p.floor}
-                          {p.room_number ? ` • Room ${p.room_number}` : ""}
-                        </td>
-                        <td>{p.landmark || "—"}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => {
-                              setToId(String(p.id));
-                              handleNavigate(fromId, String(p.id));
-                              window.scrollTo({ top: 0, behavior: "smooth" });
-                            }}
-                          >
-                            Guide Me
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
             {isManager && (
-              <div className="card">
+              <div className="card" style={{ marginTop: 22 }}>
                 <h3 className="card-title">Add Classroom / Block / Lab to Campus Map</h3>
                 <form onSubmit={handleCreatePlace}>
                   <div className="grid-2" style={{ gap: 12 }}>
@@ -704,156 +851,6 @@ export default function RouteManagementPage() {
                 </form>
               </div>
             )}
-          </>
-        )}
-
-        {tab === "bus" && (
-          <>
-            {isManager && (
-              <div className="card">
-                <h3 className="card-title">Add Campus Bus Route</h3>
-                <form onSubmit={handleCreateRoute}>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="form-group">
-                      <label>Route Code</label>
-                      <input
-                        className="form-control"
-                        placeholder="e.g. KEC-R02"
-                        value={routeForm.route_code}
-                        onChange={(e) => setRouteForm({ ...routeForm, route_code: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Route Name</label>
-                      <input
-                        className="form-control"
-                        value={routeForm.route_name}
-                        onChange={(e) => setRouteForm({ ...routeForm, route_name: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Origin</label>
-                      <input
-                        className="form-control"
-                        value={routeForm.origin}
-                        onChange={(e) => setRouteForm({ ...routeForm, origin: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Destination</label>
-                      <input
-                        className="form-control"
-                        value={routeForm.destination}
-                        onChange={(e) => setRouteForm({ ...routeForm, destination: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Departure Time</label>
-                      <input
-                        type="time"
-                        className="form-control"
-                        value={routeForm.departure_time}
-                        onChange={(e) => setRouteForm({ ...routeForm, departure_time: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Arrival Time</label>
-                      <input
-                        type="time"
-                        className="form-control"
-                        value={routeForm.arrival_time}
-                        onChange={(e) => setRouteForm({ ...routeForm, arrival_time: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="form-group">
-                      <label>Stops (comma-separated)</label>
-                      <input
-                        className="form-control"
-                        value={routeForm.stopsText}
-                        onChange={(e) => setRouteForm({ ...routeForm, stopsText: e.target.value })}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Vehicle Number</label>
-                      <input
-                        className="form-control"
-                        value={routeForm.vehicle_number}
-                        onChange={(e) => setRouteForm({ ...routeForm, vehicle_number: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Create Route
-                  </button>
-                </form>
-              </div>
-            )}
-
-            <div className="card">
-              <h3 className="card-title">Campus Bus &amp; Shuttle Routes</h3>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Route</th>
-                      <th>Timing</th>
-                      <th>Stops</th>
-                      <th>Status</th>
-                      {isManager && <th>Action</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {routes.map((r) => (
-                      <tr key={r.id}>
-                        <td>
-                          <strong>{r.route_code}</strong>
-                        </td>
-                        <td>
-                          <strong>{r.route_name}</strong>
-                          <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>
-                            {r.origin} → {r.destination}
-                          </div>
-                        </td>
-                        <td>
-                          {r.departure_time} – {r.arrival_time}
-                        </td>
-                        <td>{(r.stops || []).join(" • ") || "Direct"}</td>
-                        <td>
-                          <StatusBadge status={r.is_active ? "APPROVED" : "CANCELLED"} />
-                        </td>
-                        {isManager && (
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => toggleActive(r)}
-                            >
-                              {r.is_active ? "Disable" : "Enable"}
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                    {routes.length === 0 && (
-                      <tr>
-                        <td colSpan={isManager ? 6 : 5}>No bus routes configured.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
-        )}
       </main>
     </div>
   );

@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { isOfficialCollegeEmail } from "../api/client";
+import KecLogo from "../components/KecLogo";
+import ThemeToggle from "../components/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
 
 export default function StudentLoginPage() {
@@ -47,10 +49,15 @@ export default function StudentLoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="brand-header">
-          <span className="brand-badge">Kongu Engineering College</span>
-          <h1>CampusConnect Student Login</h1>
-          <p>Student Portal • Official College Email Required</p>
+        <div className="auth-top-bar">
+          <span className="brand-badge" style={{ marginBottom: 0 }}>
+            Student Portal
+          </span>
+          <ThemeToggle />
+        </div>
+
+        <div className="brand-header" style={{ marginBottom: 22 }}>
+          <KecLogo stacked subtitle="CampusConnect · Official College Email Required" />
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
@@ -94,30 +101,17 @@ export default function StudentLoginPage() {
           </div>
 
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
-            {submitting ? "Signing In..." : "Sign In as Student"}
+            {submitting ? "Signing In..." : "Sign In as Student →"}
           </button>
         </form>
 
-        <div
-          style={{
-            marginTop: 20,
-            paddingTop: 16,
-            borderTop: "1px solid var(--border-color)",
-            fontSize: 14,
-            color: "var(--text-secondary)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 8,
-          }}
-        >
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <div className="auth-links">
+          <div className="auth-links-row">
             <Link to="/signup">Student Sign Up</Link>
             <Link to="/staff-login">Staff Login →</Link>
             <Link to="/staff-register">Staff Registration</Link>
           </div>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div className="auth-links-row">
             <Link to="/admin-login">Admin Login →</Link>
             <Link to="/canteen-login">Canteen Admin Login →</Link>
           </div>

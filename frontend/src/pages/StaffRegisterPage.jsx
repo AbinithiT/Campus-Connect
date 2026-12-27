@@ -172,14 +172,12 @@ export default function StaffRegisterPage() {
             borderTop: "1px solid var(--border-color)",
             fontSize: 14,
             display: "flex",
-            justifyContent: "space-between",
+            gap: 14,
+            flexWrap: "wrap",
           }}
         >
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <Link to="/staff-login">← Staff Login</Link>
-            <Link to="/login">Student Login</Link>
-          </div>
-          <Link to="/activate">Have an Activation Token?</Link>
+          <Link to="/staff-login">← Staff Login</Link>
+          <Link to="/login">Student Login</Link>
         </div>
       </div>
     </div>

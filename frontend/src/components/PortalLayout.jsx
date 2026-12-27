@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { canteenApi } from "../api/client";
+import KecLogo from "./KecLogo";
+import ThemeToggle from "./ThemeToggle";
 import { useAuth } from "../context/AuthContext";
 
 const MAIN_OPERATOR_NAV = [
@@ -87,10 +89,7 @@ export default function PortalLayout() {
       <aside className="portal-sidebar">
         <div className="sidebar-brand">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
-              <div className="title">CampusConnect</div>
-              <div className="subtitle">KEC • {scopeLabel}</div>
-            </div>
+            <KecLogo subtitle={scopeLabel} />
             <button
               type="button"
               className="btn btn-secondary btn-sm mobile-menu-btn"
@@ -128,9 +127,14 @@ export default function PortalLayout() {
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <span className={`badge ${unreadCount > 0 ? "badge-warning" : "badge"}`}>
+            <ThemeToggle />
+            <NavLink
+              to={ordersPath}
+              className={`badge ${unreadCount > 0 ? "badge-warning" : "badge"}`}
+              style={{ textDecoration: "none" }}
+            >
               New Orders: {unreadCount}
-            </span>
+            </NavLink>
             <div style={{ textAlign: "right", fontSize: 13 }}>
               <div style={{ fontWeight: 600 }}>{user?.full_name || user?.username}</div>
               <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{user?.role_display}</div>

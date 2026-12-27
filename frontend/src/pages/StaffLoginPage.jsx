@@ -114,7 +114,6 @@ export default function StaffLoginPage() {
         >
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Link to="/staff-register">Staff Registration</Link>
-            <Link to="/activate">Activate Account</Link>
           </div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Link to="/login">← Student Login</Link>

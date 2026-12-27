@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { lostFoundApi } from "../../api/client";
+import KecLogo from "../../components/KecLogo";
 import StatusBadge from "../../components/StatusBadge";
+import ThemeToggle from "../../components/ThemeToggle";
 import { useAuth } from "../../context/AuthContext";
 
 export default function LostFoundPage() {
@@ -125,14 +127,16 @@ export default function LostFoundPage() {
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <header className="student-header">
-        <div>
-          <strong>CampusConnect • Lost &amp; Found</strong>
-          <div style={{ fontSize: 13.5, color: "#cbd5e1" }}>
-            {isOfficer ? "Lost & Found Officer Workspace" : "Report Lost or Found Items with Photos"}
-          </div>
-        </div>
+        <KecLogo
+          subtitle={
+            isOfficer
+              ? "Lost & Found · Officer Workspace"
+              : "Lost & Found · Report or Claim Items"
+          }
+        />
         <nav className="student-nav">
-          <Link to="/workspace">← Workspace</Link>
+          <Link to="/workspace">Workspace</Link>
+          <ThemeToggle />
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -147,6 +151,32 @@ export default function LostFoundPage() {
       </header>
 
       <main className="portal-content" style={{ flex: 1 }}>
+        <div className="page-header" style={{ marginBottom: 16 }}>
+          <div>
+            <h2>Lost &amp; Found</h2>
+            <div style={{ fontSize: "0.92rem", color: "var(--text-secondary)", marginTop: 4 }}>
+              Report missing or found belongings, or submit ownership proof to claim an item.
+            </div>
+          </div>
+        </div>
+
+        {!isOfficer && (
+          <div className="lf-steps-bar">
+            <div className="lf-step-item">
+              <span className="lf-step-num">01</span>
+              <span>Attach a clear photo when reporting a lost or found item.</span>
+            </div>
+            <div className="lf-step-item">
+              <span className="lf-step-num">02</span>
+              <span>Enter identifying proof details and click <strong>Claim</strong>.</span>
+            </div>
+            <div className="lf-step-item">
+              <span className="lf-step-num">03</span>
+              <span>An authorised officer verifies proof before handover.</span>
+            </div>
+          </div>
+        )}
+
         {error && <div className="alert alert-danger">{error}</div>}
         {message && <div className="alert alert-success">{message}</div>}
 
@@ -156,7 +186,7 @@ export default function LostFoundPage() {
             style={{
               position: "fixed",
               inset: 0,
-              background: "rgba(15, 23, 42, 0.75)",
+              background: "rgba(15, 23, 42, 0.78)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -172,11 +202,11 @@ export default function LostFoundPage() {
           </div>
         )}
 
-        <div className="grid-2">
-          <div className="card">
+        <div className="lf-layout">
+          <div className="card" style={{ marginBottom: 0 }}>
             <h3 className="card-title">Report Lost or Found Item</h3>
             <form onSubmit={handleReportSubmit}>
-              <div className="grid-2" style={{ gap: 12 }}>
+              <div className="lf-form-row">
                 <div className="form-group">
                   <label>Type</label>
                   <select
@@ -199,40 +229,43 @@ export default function LostFoundPage() {
                   />
                 </div>
               </div>
-              <div className="grid-2" style={{ gap: 12 }}>
-                <div className="form-group">
-                  <label>Item Title</label>
-                  <input
-                    className="form-control"
-                    placeholder="e.g. Blue Water Bottle / Student ID"
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Campus Location</label>
-                  <input
-                    className="form-control"
-                    placeholder="e.g. MCA Block 2nd Floor"
-                    value={form.location_detail}
-                    onChange={(e) => setForm({ ...form, location_detail: e.target.value })}
-                    required
-                  />
-                </div>
+
+              <div className="form-group">
+                <label>Item Title</label>
+                <input
+                  className="form-control"
+                  placeholder="e.g. Blue Water Bottle / Student ID"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  required
+                />
               </div>
+
+              <div className="form-group">
+                <label>Campus Location</label>
+                <input
+                  className="form-control"
+                  placeholder="e.g. IT Block Ground Floor"
+                  value={form.location_detail}
+                  onChange={(e) => setForm({ ...form, location_detail: e.target.value })}
+                  required
+                />
+              </div>
+
               <div className="form-group">
                 <label>Description</label>
                 <textarea
                   className="form-control"
-                  rows={2}
+                  rows={3}
+                  placeholder="Color, brand, stickers, or identifying marks..."
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   required
                 />
               </div>
+
               <div className="form-group">
-                <label htmlFor="lf-image">Attach Photo of Lost/Found Item (JPG/PNG/WEBP)</label>
+                <label htmlFor="lf-image">Attach Photo (JPG / PNG / WEBP)</label>
                 <input
                   id="lf-image"
                   type="file"
@@ -244,151 +277,164 @@ export default function LostFoundPage() {
                   <img
                     src={imagePreview}
                     alt="Preview"
-                    style={{ marginTop: 10, maxHeight: 130, borderRadius: 10, border: "1px solid var(--border-color)" }}
+                    style={{
+                      marginTop: 10,
+                      maxHeight: 130,
+                      borderRadius: 9,
+                      border: "1px solid var(--border-color)",
+                    }}
                   />
                 )}
               </div>
-              <button type="submit" className="btn btn-primary">
+
+              <button type="submit" className="btn btn-primary btn-block">
                 Submit Report
               </button>
             </form>
           </div>
 
-          {isOfficer ? (
-            <div className="card">
-              <h3 className="card-title">Officer Claim Verification Queue</h3>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Claimant</th>
-                      <th>Proof</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {claims.map((c) => (
-                      <tr key={c.id}>
-                        <td>{c.item_title}</td>
-                        <td>{c.claimant_email}</td>
-                        <td>{c.proof_description}</td>
-                        <td>
-                          {c.status === "PENDING" ? (
-                            <div style={{ display: "flex", gap: 6 }}>
-                              <button
-                                type="button"
-                                className="btn btn-success btn-sm"
-                                onClick={() => handleReviewClaim(c.id, "APPROVE")}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
-                                onClick={() => handleReviewClaim(c.id, "REJECT")}
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          ) : (
-                            <StatusBadge status={c.status} />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    {claims.length === 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
+            {isOfficer && (
+              <div className="card" style={{ marginBottom: 0 }}>
+                <h3 className="card-title">Officer Claim Verification Queue</h3>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
                       <tr>
-                        <td colSpan={4}>No claims pending review.</td>
+                        <th>Item</th>
+                        <th>Claimant</th>
+                        <th>Proof</th>
+                        <th>Action</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : (
-            <div className="card">
-              <h3 className="card-title">How Lost &amp; Found Verification Works</h3>
-              <ul className="step-list">
-                <li>Attach a clear photo of the lost or found item so owners can recognize it quickly.</li>
-                <li>If you recognize an item in the registry, enter identifying proof details and click <strong>Claim</strong>.</li>
-                <li>A CampusConnect Lost &amp; Found Officer verifies the proof before approving handover.</li>
-              </ul>
-            </div>
-          )}
-        </div>
-
-        <div className="card">
-          <h3 className="card-title">Campus Lost &amp; Found Registry ({items.length})</h3>
-          <div className="menu-grid">
-            {items.map((item) => (
-              <div key={item.id} className="menu-card">
-                {item.image ? (
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="menu-card-img"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => setPreviewModalUrl(item.image)}
-                  />
-                ) : (
-                  <div className="menu-card-placeholder">
-                    {item.item_type} • No Photo Attached
-                  </div>
-                )}
-                <div className="menu-card-body">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <span className={`badge ${item.item_type === "FOUND" ? "badge-success" : "badge-warning"}`}>
-                      {item.item_type}
-                    </span>
-                    <StatusBadge status={item.status} />
-                  </div>
-                  <strong style={{ fontSize: "1.08rem" }}>{item.title}</strong>
-                  <div style={{ fontSize: "0.92rem", color: "var(--text-secondary)" }}>
-                    {item.description}
-                  </div>
-                  <div style={{ fontSize: "0.86rem", color: "var(--text-muted)" }}>
-                    <strong>Where:</strong> {item.location_detail} • {item.reported_date}
-                    <br />
-                    <strong>Reported by:</strong> {item.reporter_name || item.reporter_email}
-                  </div>
-
-                  {item.reporter !== user?.id && !["RESOLVED", "CLOSED"].includes(item.status) && (
-                    <div style={{ display: "flex", gap: 6, marginTop: "auto" }}>
-                      <input
-                        className="form-control"
-                        style={{ padding: "7px 10px", fontSize: "0.88rem" }}
-                        placeholder="Proof / ID details..."
-                        value={claimProof[item.id] || ""}
-                        onChange={(e) =>
-                          setClaimProof({ ...claimProof, [item.id]: e.target.value })
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => handleClaimSubmit(item.id)}
-                      >
-                        Claim
-                      </button>
-                    </div>
-                  )}
-
-                  {isOfficer && !["RESOLVED", "CLOSED"].includes(item.status) && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => handleModerate(item.id, "RESOLVED")}
-                    >
-                      Mark Resolved
-                    </button>
-                  )}
+                    </thead>
+                    <tbody>
+                      {claims.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.item_title}</td>
+                          <td>{c.claimant_email}</td>
+                          <td>{c.proof_description}</td>
+                          <td>
+                            {c.status === "PENDING" ? (
+                              <div style={{ display: "flex", gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-success btn-sm"
+                                  onClick={() => handleReviewClaim(c.id, "APPROVE")}
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={() => handleReviewClaim(c.id, "REJECT")}
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            ) : (
+                              <StatusBadge status={c.status} />
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {claims.length === 0 && (
+                        <tr>
+                          <td colSpan={4}>No claims pending review.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            ))}
-            {items.length === 0 && (
-              <p style={{ color: "var(--text-secondary)" }}>No Lost &amp; Found records yet.</p>
             )}
+
+            <div className="card" style={{ marginBottom: 0 }}>
+              <h3 className="card-title">Campus Lost &amp; Found Registry ({items.length})</h3>
+              <div className="lf-registry-grid">
+                {items.map((item) => (
+                  <div key={item.id} className="menu-card">
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="menu-card-img"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => setPreviewModalUrl(item.image)}
+                      />
+                    ) : (
+                      <div className="menu-card-placeholder">
+                        {item.item_type} · No Photo Attached
+                      </div>
+                    )}
+                    <div className="menu-card-body">
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
+                        <span
+                          className={`badge ${
+                            item.item_type === "FOUND" ? "badge-success" : "badge-warning"
+                          }`}
+                        >
+                          {item.item_type}
+                        </span>
+                        <StatusBadge status={item.status} />
+                      </div>
+                      <strong style={{ fontSize: "1.04rem" }}>{item.title}</strong>
+                      <div style={{ fontSize: "0.9rem", color: "var(--text-secondary)" }}>
+                        {item.description}
+                      </div>
+                      <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                        <strong>Where:</strong> {item.location_detail} · {item.reported_date}
+                        <br />
+                        <strong>Reported by:</strong> {item.reporter_name || item.reporter_email}
+                      </div>
+
+                      {item.reporter !== user?.id &&
+                        !["RESOLVED", "CLOSED"].includes(item.status) && (
+                          <div style={{ display: "flex", gap: 6, marginTop: "auto", paddingTop: 6 }}>
+                            <input
+                              className="form-control"
+                              style={{ padding: "7px 10px", fontSize: "0.86rem" }}
+                              placeholder="Proof / ID details..."
+                              value={claimProof[item.id] || ""}
+                              onChange={(e) =>
+                                setClaimProof({ ...claimProof, [item.id]: e.target.value })
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => handleClaimSubmit(item.id)}
+                            >
+                              Claim
+                            </button>
+                          </div>
+                        )}
+
+                      {isOfficer && !["RESOLVED", "CLOSED"].includes(item.status) && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleModerate(item.id, "RESOLVED")}
+                        >
+                          Mark Resolved
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {items.length === 0 && (
+                  <p style={{ color: "var(--text-secondary)", margin: 0 }}>
+                    No Lost &amp; Found records yet.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </main>

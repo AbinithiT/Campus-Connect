@@ -14,19 +14,6 @@ export default function AdminStaffManagementPage() {
   const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [issuedTokenInfo, setIssuedTokenInfo] = useState(null);
-
-  const [createForm, setCreateForm] = useState({
-    full_name: "",
-    email: "",
-    staff_id: "",
-    department: "",
-    designation: "",
-    contact_number: "",
-    role_codes: [],
-    canteen_location_code: "",
-    expires_at: "",
-  });
 
   const [assignRoleByUser, setAssignRoleByUser] = useState({});
   const [assignExpiryByUser, setAssignExpiryByUser] = useState({});
@@ -49,49 +36,6 @@ export default function AdminStaffManagementPage() {
   useEffect(() => {
     loadAll();
   }, []);
-
-  const toggleCreateRole = (code) => {
-    setCreateForm((prev) => ({
-      ...prev,
-      role_codes: prev.role_codes.includes(code)
-        ? prev.role_codes.filter((c) => c !== code)
-        : [...prev.role_codes, code],
-    }));
-  };
-
-  const handleCreateStaff = async (e) => {
-    e.preventDefault();
-    setError("");
-    setMessage("");
-    setIssuedTokenInfo(null);
-    try {
-      const payload = {
-        ...createForm,
-        email: createForm.email.trim().toLowerCase(),
-        expires_at: createForm.expires_at ? new Date(createForm.expires_at).toISOString() : null,
-      };
-      const res = await rbacApi.createStaff(payload);
-      setIssuedTokenInfo({
-        email: res.user.email,
-        token: res.activation_token,
-      });
-      setCreateForm({
-        full_name: "",
-        email: "",
-        staff_id: "",
-        department: "",
-        designation: "",
-        contact_number: "",
-        role_codes: [],
-        canteen_location_code: "",
-        expires_at: "",
-      });
-      setMessage(`Staff account created for ${res.user.email}.`);
-      await loadAll();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
 
   const handleReviewRequest = async (reqId, decision, assignRequestedRole = false) => {
     setError("");
@@ -152,16 +96,6 @@ export default function AdminStaffManagementPage() {
     }
   };
 
-  const handleReissueToken = async (userObj) => {
-    setError("");
-    try {
-      const res = await rbacApi.issueActivationToken(userObj.id);
-      setIssuedTokenInfo({ email: userObj.email, token: res.activation_token });
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
   const pendingRequests = requests.filter((r) => r.status === "PENDING");
 
   return (
@@ -172,19 +106,6 @@ export default function AdminStaffManagementPage() {
 
       {error && <div className="alert alert-danger">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
-
-      {issuedTokenInfo && (
-        <div className="alert alert-info">
-          <strong>Secure One-Time Activation Token for {issuedTokenInfo.email}:</strong>
-          <div style={{ marginTop: 6 }}>
-            <code>{issuedTokenInfo.token}</code>
-          </div>
-          <div style={{ fontSize: 12, marginTop: 4 }}>
-            Share securely with the staff member to set their own password at <code>/activate</code>{" "}
-            (valid 24 hours; never stored in plaintext).
-          </div>
-        </div>
-      )}
 
       <div className="card">
         <h3 className="card-title">Pending Staff Registrations &amp; Role Access Requests ({pendingRequests.length})</h3>
@@ -250,107 +171,6 @@ export default function AdminStaffManagementPage() {
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div className="card">
-        <h3 className="card-title">Create Staff Account (Secure Token Activation)</h3>
-        <form onSubmit={handleCreateStaff}>
-          <div className="grid-2" style={{ gap: 12 }}>
-            <div className="form-group">
-              <label>Full Name</label>
-              <input
-                className="form-control"
-                value={createForm.full_name}
-                onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Official College Email (@kongu.edu)</label>
-              <input
-                type="email"
-                className="form-control"
-                value={createForm.email}
-                onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Staff ID</label>
-              <input
-                className="form-control"
-                value={createForm.staff_id}
-                onChange={(e) => setCreateForm({ ...createForm, staff_id: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Department</label>
-              <input
-                className="form-control"
-                value={createForm.department}
-                onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Designation</label>
-              <input
-                className="form-control"
-                value={createForm.designation}
-                onChange={(e) => setCreateForm({ ...createForm, designation: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Optional Role Expiry</label>
-              <input
-                type="datetime-local"
-                className="form-control"
-                value={createForm.expires_at}
-                onChange={(e) => setCreateForm({ ...createForm, expires_at: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label>Assign Operational Module Roles (Multi-Role Supported)</label>
-            <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-              {OPERATIONAL_ROLES.map((rc) => (
-                <label key={rc} style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500 }}>
-                  <input
-                    type="checkbox"
-                    checked={createForm.role_codes.includes(rc)}
-                    onChange={() => toggleCreateRole(rc)}
-                  />
-                  {rc}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {createForm.role_codes.includes("MINI_CANTEEN_OPERATOR") && (
-            <div className="form-group" style={{ maxWidth: 280 }}>
-              <label>Mini-Canteen Location Assignment</label>
-              <select
-                className="form-control"
-                value={createForm.canteen_location_code}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, canteen_location_code: e.target.value })
-                }
-                required
-              >
-                <option value="">Select Mini-Canteen</option>
-                <option value="MCA">MCA Mini-Canteen</option>
-                <option value="SNH">SNH Mini-Canteen</option>
-              </select>
-            </div>
-          )}
-
-          <button type="submit" className="btn btn-primary btn-sm">
-            Create Staff Account &amp; Generate Activation Token
-          </button>
-        </form>
       </div>
 
       <div className="card">
@@ -481,15 +301,6 @@ export default function AdminStaffManagementPage() {
                             onClick={() => handleStatusChange(u.id, "ACTIVE")}
                           >
                             Activate
-                          </button>
-                        )}
-                        {u.account_category === "STAFF" && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleReissueToken(u)}
-                          >
-                            Activation Token
                           </button>
                         )}
                       </div>

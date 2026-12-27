@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import KecLogo from "../../components/KecLogo";
+import ThemeToggle from "../../components/ThemeToggle";
 import { useAuth } from "../../context/AuthContext";
 
 const ADMIN_NAV = [
@@ -24,10 +26,7 @@ export default function AdminLayout() {
       <aside className="portal-sidebar">
         <div className="sidebar-brand">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
-              <div className="title">CampusConnect</div>
-              <div className="subtitle">KEC • Main Administrator</div>
-            </div>
+            <KecLogo subtitle="Main Administrator" />
             <button
               type="button"
               className="btn btn-secondary btn-sm mobile-menu-btn"
@@ -60,6 +59,7 @@ export default function AdminLayout() {
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <ThemeToggle />
             <div style={{ textAlign: "right", fontSize: 13 }}>
               <div style={{ fontWeight: 600 }}>{user?.full_name || user?.username}</div>
               <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{user?.email}</div>
