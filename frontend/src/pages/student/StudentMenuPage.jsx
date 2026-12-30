@@ -35,6 +35,7 @@ function getMenuPhoto(item) {
   if (name.includes("filter coffee") || name.includes("coffee")) return "/images/menu/filter-coffee.jpg";
   if (name.includes("lime") || name.includes("mint cooler")) return "/images/menu/lime-cooler.jpg";
   if (name.includes("mango lassi") || name.includes("lassi")) return "/images/menu/mango-lassi.jpg";
+  if (name.includes("rose milk") || name.includes("rose")) return "/images/menu/rose-milk.jpg";
 
   // Desserts & Sweets (cleanly cropped individual photos)
   if (name.includes("jamun")) return "/images/menu/gulab-jamun.jpg";
