@@ -24,14 +24,17 @@ function getMenuPhoto(item) {
   if (name.includes("veg meals") || name.includes("meals")) return "/images/menu/meals.jpg";
 
   // Snacks & Bakery (only exact matches — no wrong dish fallbacks)
+  if (name.includes("paneer puff")) return "/images/menu/paneer-puff.jpg";
   if (name.includes("veg puff")) return "/images/menu/veg-puff.jpg";
   if (name.includes("sandwich")) return "/images/menu/grilled-sandwich.jpg";
+  if (name.includes("bread omelette") || name.includes("omelette")) return "/images/menu/bread-omelette.jpg";
   if (name.includes("samosa")) return "/images/menu/snacks.jpg";
 
   // Beverages & Juices (cleanly cropped individual photos)
   if (name.includes("masala tea") || name.includes("tea")) return "/images/menu/masala-tea.jpg";
   if (name.includes("filter coffee") || name.includes("coffee")) return "/images/menu/filter-coffee.jpg";
   if (name.includes("lime") || name.includes("mint cooler")) return "/images/menu/lime-cooler.jpg";
+  if (name.includes("mango lassi") || name.includes("lassi")) return "/images/menu/mango-lassi.jpg";
 
   // Desserts & Sweets (cleanly cropped individual photos)
   if (name.includes("jamun")) return "/images/menu/gulab-jamun.jpg";

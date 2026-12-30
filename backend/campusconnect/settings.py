@@ -32,6 +32,12 @@ RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
+PYTHONANYWHERE_DOMAIN = os.environ.get("PYTHONANYWHERE_DOMAIN")
+if PYTHONANYWHERE_DOMAIN and PYTHONANYWHERE_DOMAIN not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(PYTHONANYWHERE_DOMAIN)
+
+FRONTEND_DIST_DIR = BASE_DIR.parent / "frontend" / "dist"
+
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -86,15 +92,36 @@ WSGI_APPLICATION = "campusconnect.wsgi.application"
 ASGI_APPLICATION = "campusconnect.asgi.application"
 
 
-# PostgreSQL Database Configuration
+# Database Configuration (Priority: Turso libSQL > PostgreSQL DATABASE_URL > SQLite > local PostgreSQL)
+TURSO_DATABASE_URL = os.environ.get("TURSO_DATABASE_URL")
+TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
 DATABASE_URL = os.environ.get("DATABASE_URL")
-if DATABASE_URL:
+USE_SQLITE = os.environ.get("USE_SQLITE", "False").lower() in ("1", "true", "yes")
+if TURSO_DATABASE_URL:
+    turso_name = TURSO_DATABASE_URL
+    if TURSO_AUTH_TOKEN and "authToken=" not in turso_name:
+        sep = "&" if "?" in turso_name else "?"
+        turso_name = f"{turso_name}{sep}authToken={TURSO_AUTH_TOKEN}"
+    DATABASES = {
+        "default": {
+            "ENGINE": os.environ.get("TURSO_DB_ENGINE", "libsql.db.backends.sqlite3"),
+            "NAME": turso_name,
+        }
+    }
+elif DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
             conn_health_checks=True,
         )
+    }
+elif USE_SQLITE:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
 else:
     DATABASES = {
@@ -181,6 +208,12 @@ if DEBUG:
             CORS_ALLOWED_ORIGINS.append(_dev_origin)
         if _dev_origin not in CSRF_TRUSTED_ORIGINS:
             CSRF_TRUSTED_ORIGINS.append(_dev_origin)
+if PYTHONANYWHERE_DOMAIN:
+    _pa_origin = f"https://{PYTHONANYWHERE_DOMAIN}"
+    if _pa_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_pa_origin)
+    if _pa_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_pa_origin)
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = os.environ.get("SESSION_COOKIE_SAMESITE", "Lax")
