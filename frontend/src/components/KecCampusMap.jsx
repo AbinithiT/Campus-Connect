@@ -423,23 +423,13 @@ export default function KecCampusMap({
   }, [places, categoryFilter]);
 
   const routeLatLngs = useMemo(() => {
+    // Only draw the route polyline once we have real curved road/footpath geometry
+    // (never draw a misleading straight diagonal line across buildings while loading).
     if (roadRoute?.latLngs?.length > 1) {
       return roadRoute.latLngs;
     }
-    if (useGpsOrigin && userLocation && destPlace) {
-      return [
-        [userLocation.lat, userLocation.lng],
-        getPlaceLatLng(destPlace),
-      ];
-    }
-    if (originPlace && destPlace) {
-      if (originPlace.id === destPlace.id) {
-        return [getPlaceLatLng(destPlace)];
-      }
-      return [getPlaceLatLng(originPlace), getPlaceLatLng(destPlace)];
-    }
     return [];
-  }, [roadRoute, originPlace, destPlace, useGpsOrigin, userLocation]);
+  }, [roadRoute]);
 
   // Initialize Leaflet map
   useEffect(() => {

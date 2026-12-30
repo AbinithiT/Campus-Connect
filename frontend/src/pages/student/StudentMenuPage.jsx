@@ -5,47 +5,40 @@ import { canteenApi } from "../../api/client";
 function getMenuPhoto(item) {
   if (item?.image) return item.image;
   const name = (item?.name || "").toLowerCase();
-  const cat = (item?.category_name || "").toLowerCase();
 
-  if (name.includes("biryani") || name.includes("fried rice") || name.includes("lemon rice")) {
-    return "/images/menu/biryani.jpg";
-  }
-  if (name.includes("meals") || name.includes("sambar") || name.includes("curd")) {
-    return "/images/menu/meals.jpg";
-  }
-  if (
-    name.includes("coffee") ||
-    name.includes("tea") ||
-    name.includes("lime") ||
-    name.includes("lassi") ||
-    name.includes("rose milk") ||
-    cat.includes("beverage") ||
-    cat.includes("juice")
-  ) {
-    return "/images/menu/beverages.jpg";
-  }
-  if (
-    name.includes("jamun") ||
-    name.includes("brownie") ||
-    cat.includes("dessert") ||
-    cat.includes("sweet")
-  ) {
-    return "/images/menu/desserts.jpg";
-  }
-  if (
-    name.includes("puff") ||
-    name.includes("samosa") ||
-    name.includes("sandwich") ||
-    name.includes("omelette") ||
-    cat.includes("snack") ||
-    cat.includes("bakery")
-  ) {
-    return "/images/menu/snacks.jpg";
-  }
-  if (cat.includes("meal") || cat.includes("rice")) {
-    return "/images/menu/meals.jpg";
-  }
-  return "/images/kec-canteen.jpg";
+  // Breakfast & Tiffin
+  if (name.includes("ghee roast")) return "/images/menu/ghee-roast.jpg";
+  if (name.includes("masala dosa") || name.includes("dosa")) return "/images/kec-canteen.jpg";
+  if (name.includes("idli")) return "/images/menu/idli.jpg";
+  if (name.includes("poori")) return "/images/menu/poori-masala.jpg";
+  if (name.includes("pongal")) return "/images/menu/pongal-vada.jpg";
+  if (name.includes("medu vada") || name.includes("vada")) return "/images/menu/medu-vada.jpg";
+
+  // Meals & Rice Bowls
+  if (name.includes("paneer fried rice")) return "/images/menu/paneer-fried-rice.jpg";
+  if (name.includes("veg fried rice") || name.includes("fried rice")) return "/images/menu/veg-fried-rice.jpg";
+  if (name.includes("biryani")) return "/images/menu/biryani.jpg";
+  if (name.includes("sambar rice") || name.includes("sambar")) return "/images/menu/sambar-rice.jpg";
+  if (name.includes("curd rice") || name.includes("curd")) return "/images/menu/curd-rice.jpg";
+  if (name.includes("lemon rice") || name.includes("lemon")) return "/images/menu/lemon-rice.jpg";
+  if (name.includes("veg meals") || name.includes("meals")) return "/images/menu/meals.jpg";
+
+  // Snacks & Bakery (only exact matches — no wrong dish fallbacks)
+  if (name.includes("veg puff")) return "/images/menu/veg-puff.jpg";
+  if (name.includes("sandwich")) return "/images/menu/grilled-sandwich.jpg";
+  if (name.includes("samosa")) return "/images/menu/snacks.jpg";
+
+  // Beverages & Juices (cleanly cropped individual photos)
+  if (name.includes("masala tea") || name.includes("tea")) return "/images/menu/masala-tea.jpg";
+  if (name.includes("filter coffee") || name.includes("coffee")) return "/images/menu/filter-coffee.jpg";
+  if (name.includes("lime") || name.includes("mint cooler")) return "/images/menu/lime-cooler.jpg";
+
+  // Desserts & Sweets (cleanly cropped individual photos)
+  if (name.includes("jamun")) return "/images/menu/gulab-jamun.jpg";
+  if (name.includes("brownie")) return "/images/menu/brownie.jpg";
+
+  // Honest placeholder for dishes without a dedicated photo yet
+  return null;
 }
 
 export default function StudentMenuPage() {
@@ -242,14 +235,19 @@ export default function StudentMenuPage() {
         {menuItems.map((item) => {
           const inCart = cartMap[item.id];
           const isBusy = addingItemId === item.id;
+          const photoUrl = getMenuPhoto(item);
           return (
             <div key={item.id} className="menu-card">
-              <img
-                src={getMenuPhoto(item)}
-                alt={item.name}
-                className="menu-card-img"
-                loading="lazy"
-              />
+              {photoUrl ? (
+                <img
+                  src={photoUrl}
+                  alt={item.name}
+                  className="menu-card-img"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="menu-card-placeholder">{item.category_name}</div>
+              )}
               <div className="menu-card-body">
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                   <strong>{item.name}</strong>

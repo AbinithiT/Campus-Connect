@@ -195,6 +195,25 @@ async function fetchOrsWalkingRoute(originLatLng, destLatLng, apiKey, signal) {
   };
 }
 
+async function fetchWithTimeout(url, options, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const externalSignal = options?.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) throw new DOMException("Aborted", "AbortError");
+    externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
+}
+
 async function fetchOsrmWalkingRoute(originLatLng, destLatLng, signal) {
   const [oLat, oLng] = originLatLng;
   const [dLat, dLng] = destLatLng;
@@ -204,7 +223,7 @@ async function fetchOsrmWalkingRoute(originLatLng, destLatLng, signal) {
   for (const base of OSRM_FOOT_ENDPOINTS) {
     try {
       const url = `${base}/${coordsParam}?overview=full&geometries=geojson&steps=true`;
-      const res = await fetch(url, { signal });
+      const res = await fetchWithTimeout(url, { signal }, 5000);
       if (!res.ok) {
         throw new Error(`Routing service responded with ${res.status}`);
       }
@@ -232,7 +251,7 @@ async function fetchOsrmWalkingRoute(originLatLng, destLatLng, signal) {
         source: "OSRM Pedestrian",
       };
     } catch (err) {
-      if (err.name === "AbortError") throw err;
+      if (signal?.aborted) throw err;
       lastError = err;
     }
   }
@@ -241,30 +260,14 @@ async function fetchOsrmWalkingRoute(originLatLng, destLatLng, signal) {
 }
 
 export async function fetchWalkingRoute(originLatLng, destLatLng, signal, destLabel = "destination") {
-  let externalRoute = null;
-  const orsKey = import.meta.env.VITE_ORS_API_KEY;
-  if (orsKey && orsKey.trim()) {
-    try {
-      externalRoute = await fetchOrsWalkingRoute(originLatLng, destLatLng, orsKey.trim(), signal);
-    } catch (err) {
-      if (err.name === "AbortError") throw err;
-    }
-  }
-  if (!externalRoute) {
-    try {
-      externalRoute = await fetchOsrmWalkingRoute(originLatLng, destLatLng, signal);
-    } catch (err) {
-      if (err.name === "AbortError") throw err;
-    }
+  // Primary: fast verified OSRM pedestrian routers (full curved road & footpath geometry)
+  try {
+    return await fetchOsrmWalkingRoute(originLatLng, destLatLng, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
   }
 
-  // Always prefer real OpenRouteService / OSRM mapped roads & footpaths so the route
-  // hugs every bend and never cuts straight through building roofs/walls.
-  if (externalRoute) {
-    return externalRoute;
-  }
-
-  // Fall back to internal KEC campus footpath graph only when offline.
+  // Offline fallback: internal KEC campus footpath Dijkstra graph
   const campusRoute = computeCampusShortestPath(originLatLng, destLatLng, destLabel);
   if (campusRoute) return campusRoute;
 
